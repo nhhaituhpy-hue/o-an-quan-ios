@@ -1,0 +1,73 @@
+name: Build & Test iOS IPA (Unsigned)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Run Automated Unit Tests on iOS Simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c "import sys, json; devs=[d for r in json.load(sys.stdin)['devices'].values() for d in r if d.get('isAvailable') and 'iPhone' in d.get('name','')]; print(devs[-1]['udid'])")
+          echo "Running XCTest suite on Simulator UDID: $SIM_ID"
+          xcodebuild \
+            -project OAnQuan.xcodeproj \
+            -scheme OAnQuan \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      - name: Build Release .app (iOS device, unsigned)
+        run: |
+          xcodebuild \
+            -project OAnQuan.xcodeproj \
+            -scheme OAnQuan \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Verify Bundle Resources & Package Unsigned .ipa
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/OAnQuan.app"
+          test -d "$APP_PATH"
+          echo "Checking bundled assets & sounds inside OAnQuan.app:"
+          ls -la "$APP_PATH"
+          test -f "$APP_PATH/stone_drop_1.wav"
+          test -f "$APP_PATH/Assets.car"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa
+          zip -qry ../OAnQuan-unsigned.ipa Payload
+          ls -lh ../OAnQuan-unsigned.ipa
+
+      - name: Upload OAnQuan-unsigned.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAnQuan-unsigned-ipa
+          path: build/OAnQuan-unsigned.ipa
+          retention-days: 30

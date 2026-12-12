@@ -6,7 +6,7 @@ options:
   developmentLanguage: vi
 settings:
   base:
-    SWIFT_VERSION: "5.9"
+    SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1,2"
@@ -20,8 +20,7 @@ targets:
       - path: OAnQuan
         excludes:
           - "**/*.md"
-    info:
-      path: OAnQuan/Resources/Info.plist
+          - "Resources/Info.plist"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.oanquan.game
@@ -29,6 +28,10 @@ targets:
         INFOPLIST_FILE: OAnQuan/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SUPPORTS_MACCATALYST: NO
+        CODE_SIGN_STYLE: Automatic
+    scheme:
+      testTargets:
+        - OAnQuanTests
   OAnQuanTests:
     type: bundle.unit-test
     platform: iOS
@@ -40,3 +43,4 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.oanquan.game.tests
         GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
