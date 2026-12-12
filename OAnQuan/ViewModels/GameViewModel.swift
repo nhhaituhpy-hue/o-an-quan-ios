@@ -146,7 +146,8 @@ final class GameViewModel: ObservableObject {
         self.settings = settings
         self.rules = settings.rules
         self.boardState = BoardState.initial(rules: settings.rules, startingPlayer: .bottom)
-        self.statusBannerText = Self.turnText(for: .bottom, mode: mode)
+        self.statusBannerText = ""
+        self.statusBannerText = buildTurnStatusText(for: .bottom)
         announceTurn(for: .bottom)
     }
 
@@ -189,16 +190,59 @@ final class GameViewModel: ObservableObject {
     }
 
     func playerName(for player: Player) -> String {
-        player.defaultName(for: mode)
+        settings.resolvedName(for: player, mode: mode)
     }
 
     func shortOwnerTag(for player: Player) -> String {
-        switch (player, mode) {
-        case (.bottom, .vsAI): return "Ruộng Bạn"
-        case (.top, .vsAI): return "Ruộng Máy"
-        case (.bottom, .twoPlayers): return "Ruộng P1"
-        case (.top, .twoPlayers): return "Ruộng P2"
+        let name = playerName(for: player)
+        if name.count <= 10 {
+            return name
         }
+        return String(name.prefix(9)) + "…"
+    }
+
+    /// Dòng thông tin Cầm / Bán ruộng luôn hiển thị trực quan trên bàn cờ từ Ván 2 trở đi hoặc khi có ruộng đổi chủ / nợ vay.
+    var persistentLandLedgerText: String? {
+        let bottomOwned = boardState.ownedPitCount(for: .bottom)
+        let topOwned = boardState.ownedPitCount(for: .top)
+        let hasSoldLand = bottomOwned != 5 || topOwned != 5
+        let hasDebt = boardState.bottomDebtToTop > 0 || boardState.topDebtToBottom > 0
+        guard roundNumber > 1 || hasSoldLand || hasDebt else { return nil }
+
+        let bName = playerName(for: .bottom)
+        let tName = playerName(for: .top)
+        var segments: [String] = []
+
+        if bottomOwned > 5 {
+            let bought = bottomOwned - 5
+            segments.append("Bán ruộng: \(tName) đã bán \(bought) ô cho \(bName) (\(bName) \(bottomOwned) ô – \(tName) \(topOwned) ô)")
+        } else if topOwned > 5 {
+            let bought = topOwned - 5
+            segments.append("Bán ruộng: \(bName) đã bán \(bought) ô cho \(tName) (\(bName) \(bottomOwned) ô – \(tName) \(topOwned) ô)")
+        } else {
+            segments.append("Ván \(roundNumber) • Ruộng cân bằng 5 – 5")
+        }
+
+        if boardState.bottomDebtToTop > 0 {
+            segments.append("\(bName) nợ \(boardState.bottomDebtToTop) dân")
+        }
+        if boardState.topDebtToBottom > 0 {
+            segments.append("\(tName) nợ \(boardState.topDebtToBottom) dân")
+        }
+
+        return segments.joined(separator: "  •  ")
+    }
+
+    func refreshPlayerNames() {
+        objectWillChange.send()
+        if !boardState.isGameOver && !isAnimating {
+            statusBannerText = buildTurnStatusText(for: boardState.currentTurn)
+        }
+    }
+
+    func updatePlayerName(_ newName: String, for player: Player) {
+        settings.updateCustomName(newName, for: player, mode: mode)
+        refreshPlayerNames()
     }
 
     func score(for player: Player) -> Int {
@@ -298,7 +342,7 @@ final class GameViewModel: ObservableObject {
         hoveredSwipeDirection = nil
         hintMove = nil
         showGameOverOverlay = false
-        statusBannerText = Self.turnText(for: boardState.currentTurn, mode: mode)
+        statusBannerText = buildTurnStatusText(for: boardState.currentTurn)
         announceTurn(for: boardState.currentTurn)
 
         SoundManager.shared.play(.uiTap, volume: 0.7)
@@ -322,7 +366,7 @@ final class GameViewModel: ObservableObject {
         self.hoveredSwipeDirection = nil
         self.hintMove = nil
         self.showGameOverOverlay = false
-        self.statusBannerText = Self.turnText(for: .bottom, mode: self.mode)
+        self.statusBannerText = buildTurnStatusText(for: .bottom)
 
         SoundManager.shared.play(.uiTap, volume: 0.7)
         HapticManager.shared.tap()
@@ -368,7 +412,7 @@ final class GameViewModel: ObservableObject {
         self.hoveredSwipeDirection = nil
         self.hintMove = nil
         self.showGameOverOverlay = false
-        self.statusBannerText = Self.turnText(for: starter, mode: self.mode)
+        self.statusBannerText = buildTurnStatusText(for: starter)
 
         SoundManager.shared.play(.refill, volume: 0.85)
         HapticManager.shared.tap()
@@ -833,7 +877,7 @@ final class GameViewModel: ObservableObject {
             handleGameOver(finalState)
         } else {
             SoundManager.shared.play(.turnSwitch, volume: 0.55)
-            statusBannerText = Self.turnText(for: finalState.currentTurn, mode: mode)
+            statusBannerText = buildTurnStatusText(for: finalState.currentTurn)
             announceTurn(for: finalState.currentTurn)
             triggerAIIfNeeded()
         }
@@ -924,21 +968,29 @@ final class GameViewModel: ObservableObject {
 
     private func announceTurn(for player: Player) {
         turnBannerTask?.cancel()
+        let name = playerName(for: player)
+        let boughtCount = boardState.ownedDanPitIndices(for: player).filter { boardState.pits[$0].isSoldToOpponent }.count
         let title: String
         let subtitle: String
         switch (player, mode) {
         case (.bottom, .vsAI):
-            title = "Đến lượt của Bạn!"
-            subtitle = "Chạm hoặc vuốt ô ruộng hàng dưới để rải"
-        case (.top, .vsAI(let diff)):
-            title = "Đến lượt Máy (\(diff.title))"
+            title = "Đến lượt \(name)!"
+            subtitle = boughtCount > 0
+                ? "Bốc được cả \(boughtCount) ô có cờ đã mua ở hàng trên"
+                : "Chạm hoặc vuốt ô ruộng hàng dưới để rải"
+        case (.top, .vsAI):
+            title = "Đến lượt \(name)"
             subtitle = "Máy đang suy nghĩ nước đi..."
         case (.bottom, .twoPlayers):
-            title = "Đến lượt Người chơi 1!"
-            subtitle = "Chọn ô ruộng ở hàng dưới"
+            title = "Đến lượt \(name)!"
+            subtitle = boughtCount > 0
+                ? "Hàng dưới + \(boughtCount) ô có cờ đã mua bên hàng trên"
+                : "Chọn ô ruộng ở hàng dưới"
         case (.top, .twoPlayers):
-            title = "Đến lượt Người chơi 2!"
-            subtitle = "Chọn ô ruộng ở hàng trên"
+            title = "Đến lượt \(name)!"
+            subtitle = boughtCount > 0
+                ? "Hàng trên + \(boughtCount) ô có cờ đã mua bên hàng dưới"
+                : "Chọn ô ruộng ở hàng trên"
         }
 
         let announcement = TurnAnnouncement(player: player, title: title, subtitle: subtitle)
@@ -1080,16 +1132,24 @@ final class GameViewModel: ObservableObject {
         try await Task.sleep(nanoseconds: UInt64(clamped * 1_000_000_000))
     }
 
-    private static func turnText(for player: Player, mode: GameMode) -> String {
+    private func buildTurnStatusText(for player: Player) -> String {
+        let name = playerName(for: player)
+        let boughtCount = boardState.ownedDanPitIndices(for: player).filter { boardState.pits[$0].isSoldToOpponent }.count
         switch (player, mode) {
         case (.bottom, .vsAI):
-            return "Lượt của bạn • Chạm hoặc vuốt ô dân để rải"
-        case (.top, .vsAI(let difficulty)):
-            return "Lượt của Máy (\(difficulty.title))"
+            return boughtCount > 0
+                ? "Lượt \(name) • Có \(boughtCount) ô đã mua ở hàng trên"
+                : "Lượt \(name) • Chạm hoặc vuốt ô dân để rải"
+        case (.top, .vsAI):
+            return "Lượt \(name)"
         case (.bottom, .twoPlayers):
-            return "Lượt Người chơi 1 (Hàng dưới)"
+            return boughtCount > 0
+                ? "Lượt \(name) (Hàng dưới + \(boughtCount) ô đã mua)"
+                : "Lượt \(name) (Hàng dưới)"
         case (.top, .twoPlayers):
-            return "Lượt Người chơi 2 (Hàng trên)"
+            return boughtCount > 0
+                ? "Lượt \(name) (Hàng trên + \(boughtCount) ô đã mua)"
+                : "Lượt \(name) (Hàng trên)"
         }
     }
 }

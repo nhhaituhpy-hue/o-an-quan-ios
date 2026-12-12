@@ -42,7 +42,7 @@ struct RulesGuideView: View {
             bullets: [
                 "Hết Quan kết thúc ván: Khi cả 2 ô Quan đều trống sạch (hết cả 2 quân Quan lớn lẫn mọi quân dân lẻ trong 2 ô Quan), ván kết thúc và ruộng của ai người nấy thu về giỏ!",
                 "Rải lại & Vay quân trong ván: Đến lượt mà tất cả các ô ruộng của mình đều trống, phải lấy đủ số dân bằng số ô ruộng mình đang có (mặc định 5 dân) đặt mỗi ô 1 viên. Thiếu thì vay đối phương và trả lại khi tính điểm.",
-                "Cầm / Bán ruộng & Chuộc ruộng sang ván sau: Mỗi ô ruộng cần 5 dân để bày cho ván mới. Cứ thiếu 5 dân phải cầm/bán 1 ô ruộng cho đối phương (phần lẻ < 5 dân ghi nợ sang ván sau). Chủ mới được bốc rải & thu quân ở ô ruộng đã mua! Nếu ván sau thắng ngược, bạn có thể chuộc lại ruộng.",
+                "Cầm / Bán ruộng & Chuộc ruộng sang ván sau: Tổng điểm toàn bàn là 70đ (35đ/nhà khi chia đều 5–5). Cuối ván, cứ mỗi 5 điểm hụt dưới ngưỡng giữ ruộng (số ô × 5 + điểm Quan), bên thua sẽ cầm/bán 1 ô ruộng cho đối phương và ghi nợ phần lẻ (< 5 dân). Ô đã đổi chủ có cờ + viền nổi bật, chủ mới bốc rải & thu quân trực tiếp!",
                 "Thắng / Thua chung cuộc: Ai để mất sạch cả 5 ô ruộng (còn 0 ô) hoặc nợ/thiếu từ 25 dân trở lên sẽ thua chung cuộc!"
             ],
             tip: "Ô ruộng đã đổi chủ sẽ có viền nổi bật và nhãn chủ mới (Ruộng Bạn / Ruộng P1 / Ruộng P2) ngay góc ô."

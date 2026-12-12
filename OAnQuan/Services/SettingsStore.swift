@@ -51,6 +51,25 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Tên tùy chỉnh của Người chơi 1, Người chơi 2 (chế độ 2 người) và tên bạn (chế độ đấu máy).
+    @Published var player1Name: String {
+        didSet {
+            UserDefaults.standard.set(player1Name, forKey: Keys.player1Name)
+        }
+    }
+
+    @Published var player2Name: String {
+        didSet {
+            UserDefaults.standard.set(player2Name, forKey: Keys.player2Name)
+        }
+    }
+
+    @Published var soloPlayerName: String {
+        didSet {
+            UserDefaults.standard.set(soloPlayerName, forKey: Keys.soloPlayerName)
+        }
+    }
+
     private enum Keys {
         static let soundEnabled = "oanquan.soundEnabled"
         static let hapticsEnabled = "oanquan.hapticsEnabled"
@@ -59,6 +78,9 @@ final class SettingsStore: ObservableObject {
         static let faceToFaceRotation = "oanquan.faceToFaceRotation"
         static let rules = "oanquan.rules.v3"
         static let selectedDifficulty = "oanquan.selectedDifficulty"
+        static let player1Name = "oanquan.player1Name"
+        static let player2Name = "oanquan.player2Name"
+        static let soloPlayerName = "oanquan.soloPlayerName"
     }
 
     init() {
@@ -69,6 +91,9 @@ final class SettingsStore: ObservableObject {
         let preview = defaults.object(forKey: Keys.showMovePreview) as? Bool ?? true
         let faceToFace = defaults.object(forKey: Keys.faceToFaceRotation) as? Bool ?? false
         let diffRaw = defaults.string(forKey: Keys.selectedDifficulty) ?? AIDifficulty.medium.rawValue
+        let p1Name = defaults.string(forKey: Keys.player1Name) ?? "Người chơi 1"
+        let p2Name = defaults.string(forKey: Keys.player2Name) ?? "Người chơi 2"
+        let soloName = defaults.string(forKey: Keys.soloPlayerName) ?? "Bạn"
 
         var loadedRules = GameRules.standard
         if let data = defaults.data(forKey: Keys.rules),
@@ -83,9 +108,42 @@ final class SettingsStore: ObservableObject {
         self.faceToFaceRotation = faceToFace
         self.rules = loadedRules
         self.selectedDifficulty = AIDifficulty(rawValue: diffRaw) ?? .medium
+        self.player1Name = p1Name
+        self.player2Name = p2Name
+        self.soloPlayerName = soloName
 
         SoundManager.shared.isEnabled = sound
         HapticManager.shared.isEnabled = haptics
+    }
+
+    func resolvedName(for player: Player, mode: GameMode) -> String {
+        switch (player, mode) {
+        case (.bottom, .vsAI):
+            let trimmed = soloPlayerName.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? "Bạn" : trimmed
+        case (.top, .vsAI(let diff)):
+            return "Máy (\(diff.shortName))"
+        case (.bottom, .twoPlayers):
+            let trimmed = player1Name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? "Người chơi 1" : trimmed
+        case (.top, .twoPlayers):
+            let trimmed = player2Name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? "Người chơi 2" : trimmed
+        }
+    }
+
+    func updateCustomName(_ newName: String, for player: Player, mode: GameMode) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch (player, mode) {
+        case (.bottom, .vsAI):
+            soloPlayerName = trimmed.isEmpty ? "Bạn" : trimmed
+        case (.bottom, .twoPlayers):
+            player1Name = trimmed.isEmpty ? "Người chơi 1" : trimmed
+        case (.top, .twoPlayers):
+            player2Name = trimmed.isEmpty ? "Người chơi 2" : trimmed
+        case (.top, .vsAI):
+            break
+        }
     }
 
     func resetDefaults() {
@@ -95,5 +153,8 @@ final class SettingsStore: ObservableObject {
         showMovePreview = true
         faceToFaceRotation = false
         rules = .standard
+        player1Name = "Người chơi 1"
+        player2Name = "Người chơi 2"
+        soloPlayerName = "Bạn"
     }
 }

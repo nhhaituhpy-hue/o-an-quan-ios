@@ -192,14 +192,16 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
     // MARK: - Quyết toán Cầm / Bán ruộng & Chuộc ruộng sang ván sau
 
     /// Tính toán quyết toán ruộng & nợ khi kết thúc ván theo luật "Hết quan, tàn dân, thu quân, bán ruộng":
-    /// - Mỗi ô ruộng cần `initialDanPerPit` (5 dân) để bày cho ván sau.
-    /// - Nếu cuối ván ai có điểm ròng < `số ô đang sở hữu × 5`:
-    ///   + Cứ mỗi 5 dân thiếu phải **bán/cầm 1 ô ruộng** cho đối phương; phần lẻ (< 5 dân) ghi nợ sang ván sau.
-    ///   + Nếu mất sạch 5 ô ruộng (còn 0 ô) hoặc tổng thiếu/nợ ≥ 25 dân → **Thua chung cuộc!**
-    /// - Ngược lại, nếu bên đang bị cầm ruộng (`owned < 5`) thắng ván và có điểm dư, được **chuộc lại ruộng** (mỗi 5 điểm vượt đối phương chuộc 1 ô, tối đa về lại 5 ô).
+    /// - Tổng điểm toàn bàn = `50 + 2 × quanValue` (70 điểm với Quan = 10đ).
+    /// - Mức điểm giữ nguyên ruộng của mỗi bên = `số ô đang sở hữu × 5 + quanValue`
+    ///   (lúc 5–5 là 35đ mỗi bên; khi 6–4 là 40đ và 30đ → tổng 2 ngưỡng luôn bằng đúng 70đ!).
+    /// - Bên có điểm thấp hơn ngưỡng giữ ruộng sẽ thiếu `S = ngưỡng - điểm`:
+    ///   + Cứ mỗi **5 dân thiếu** phải **bán/cầm 1 ô ruộng** cho đối phương; phần lẻ (< 5 dân) ghi nợ sang ván sau.
+    ///   + Khi bên từng bị cầm ruộng thắng vượt ngưỡng của mình (tức đối thủ hụt ngưỡng ≥ 5 điểm), họ tự động **chuộc lại từng ô ruộng**!
+    ///   + Nếu mất sạch toàn bộ số ô ruộng đang có (còn 0 ô) hoặc hụt/nợ ≥ 25 dân → **Thua chung cuộc!**
     func computeNextRoundSettlement(rules: GameRules) -> RoundLandSettlement {
         let pitCost = max(1, rules.initialDanPerPit) // 5 dân / ô ruộng
-        let bankruptcyDebtThreshold = pitCost * 5    // 25 dân (tương đương mất trắng 5 ô)
+        let bankruptcyDebtThreshold = pitCost * 5    // 25 dân (mất trắng 5 ô)
 
         let bottomOwned = ownedPitCount(for: .bottom)
         let topOwned = ownedPitCount(for: .top)
@@ -207,8 +209,9 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
         let bottomFinal = netScore(for: .bottom, rules: rules)
         let topFinal = netScore(for: .top, rules: rules)
 
-        let bottomNeeded = bottomOwned * pitCost
-        let topNeeded = topOwned * pitCost
+        // Ngưỡng hòa vốn bày lại bàn mới (tính cả 1 quân Quan mỗi đầu + 5 dân cho mỗi ô ruộng sở hữu)
+        let bottomBaseline = bottomOwned * pitCost + rules.quanValue
+        let topBaseline = topOwned * pitCost + rules.quanValue
 
         var owners = currentPitOwnersMap
         var newBottomOwned = bottomOwned
@@ -219,11 +222,10 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
         var matchWinner: Player? = nil
         var bankruptcyReason: String? = nil
 
-        // Kiểm tra thua chung cuộc nếu nợ/thiếu vượt ngưỡng 25 dân hoặc mất hết toàn bộ ô ruộng đang có
-        if bottomFinal < bottomNeeded {
-            let shortage = bottomNeeded - bottomFinal
-            if shortage >= bottomNeeded || shortage >= bankruptcyDebtThreshold {
-                // Bottom mất trắng toàn bộ ô ruộng còn lại!
+        if bottomFinal < bottomBaseline {
+            let shortage = bottomBaseline - bottomFinal
+            let maxLosingCost = bottomOwned * pitCost
+            if shortage >= maxLosingCost || shortage >= bankruptcyDebtThreshold {
                 for idx in ownedDanPitIndices(for: .bottom) {
                     owners[idx] = .top
                 }
@@ -247,9 +249,10 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
                     bankruptcyReason = "Mất hết cả 5 ô ruộng!"
                 }
             }
-        } else if topFinal < topNeeded {
-            let shortage = topNeeded - topFinal
-            if shortage >= topNeeded || shortage >= bankruptcyDebtThreshold {
+        } else if topFinal < topBaseline {
+            let shortage = topBaseline - topFinal
+            let maxLosingCost = topOwned * pitCost
+            if shortage >= maxLosingCost || shortage >= bankruptcyDebtThreshold {
                 for idx in ownedDanPitIndices(for: .top) {
                     owners[idx] = .bottom
                 }
@@ -272,26 +275,6 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
                     matchWinner = .bottom
                     bankruptcyReason = "Đối thủ mất hết cả 5 ô ruộng!"
                 }
-            }
-        } else {
-            // Không bên nào bị thiếu quân bày ruộng.
-            // Xét trường hợp bên đang bị cầm ruộng (< 5 ô) thắng ngược ván này -> được Chuộc lại ruộng!
-            if bottomOwned < 5 && bottomFinal > topFinal {
-                let pawned = 5 - bottomOwned
-                let winMargin = bottomFinal - topFinal
-                let canRedeem = min(pawned, max(1, winMargin / pitCost))
-                let redeemed = redeemPits(for: .bottom, from: .top, count: canRedeem, owners: &owners)
-                netTransferredToBottom = redeemed
-                newBottomOwned = bottomOwned + redeemed
-                newTopOwned = topOwned - redeemed
-            } else if topOwned < 5 && topFinal > bottomFinal {
-                let pawned = 5 - topOwned
-                let winMargin = topFinal - bottomFinal
-                let canRedeem = min(pawned, max(1, winMargin / pitCost))
-                let redeemed = redeemPits(for: .top, from: .bottom, count: canRedeem, owners: &owners)
-                netTransferredToBottom = -redeemed
-                newTopOwned = topOwned + redeemed
-                newBottomOwned = bottomOwned - redeemed
             }
         }
 

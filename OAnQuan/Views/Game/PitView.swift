@@ -123,27 +123,43 @@ struct DanPitView: View {
                     }
                 }
 
-                // Chấm sáng nhấp nháy nhẹ gợi ý hàng ô đi được & thẻ chủ sở hữu mới khi ô ruộng đã bị Cầm/Bán!
+                // Nền ánh màu phân biệt rõ ô ruộng đã bị Cầm/Bán cho đối phương
+                if soldOwnerTag != nil {
+                    RoundedRectangle(cornerRadius: minDim * 0.22, style: .continuous)
+                        .fill(
+                            pit.owner == .bottom
+                                ? FolkTheme.jadeGreen.opacity(0.24)
+                                : FolkTheme.lacquerRed.opacity(0.26)
+                        )
+                }
+
+                // Chấm sáng nhấp nháy gợi ý ô đi được & dải nhãn nổi bật chủ mới khi ô ruộng đã đổi chủ!
                 VStack {
                     HStack(spacing: 4) {
                         if isOwnedByActiveHuman && pit.danCount > 0 && !isSelected {
                             Circle()
-                                .fill(FolkTheme.brightGold.opacity(playablePulse ? 0.95 : 0.35))
-                                .frame(width: playablePulse ? 6.5 : 4.5, height: playablePulse ? 6.5 : 4.5)
-                                .shadow(color: FolkTheme.brightGold.opacity(playablePulse ? 0.8 : 0.1), radius: 4)
+                                .fill(FolkTheme.brightGold.opacity(playablePulse ? 0.98 : 0.35))
+                                .frame(width: playablePulse ? 7.5 : 5.0, height: playablePulse ? 7.5 : 5.0)
+                                .shadow(color: FolkTheme.brightGold.opacity(playablePulse ? 0.9 : 0.1), radius: 5)
                         }
                         Spacer(minLength: 2)
                         if let soldTag = soldOwnerTag {
-                            Text(soldTag)
-                                .font(.system(size: 8.5, weight: .black, design: .rounded))
-                                .foregroundStyle(FolkTheme.brightGold)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1.5)
-                                .background(
-                                    Capsule()
-                                        .fill(pit.owner == .bottom ? FolkTheme.bambooGreen.opacity(0.92) : FolkTheme.lacquerRed.opacity(0.92))
-                                        .overlay(Capsule().strokeBorder(FolkTheme.brightGold.opacity(0.85), lineWidth: 0.8))
-                                )
+                            HStack(spacing: 3) {
+                                Image(systemName: "flag.fill")
+                                    .font(.system(size: 8.5, weight: .bold))
+                                Text(soldTag)
+                                    .font(.system(size: 9.5, weight: .black, design: .rounded))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(FolkTheme.brightGold)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2.5)
+                            .background(
+                                Capsule()
+                                    .fill(pit.owner == .bottom ? FolkTheme.bambooGreen : FolkTheme.lacquerRed)
+                                    .overlay(Capsule().strokeBorder(FolkTheme.brightGold, lineWidth: 1.0))
+                            )
+                            .shadow(color: Color.black.opacity(0.45), radius: 3, y: 1)
                         }
                     }
                     .padding(.horizontal, 5)
@@ -206,8 +222,9 @@ struct DanPitView: View {
     }
 
     private var borderWidth: CGFloat {
-        if isSelected || isCaptureHighlight { return 2.6 }
-        if isActiveStep || isPreviewStep || soldOwnerTag != nil { return 2.0 }
+        if isSelected || isCaptureHighlight { return 2.8 }
+        if soldOwnerTag != nil { return 2.5 }
+        if isActiveStep || isPreviewStep { return 2.0 }
         return 1.1
     }
 
@@ -347,12 +364,12 @@ struct QuanPitView: View {
                             .strokeBorder(borderColor, lineWidth: borderWidth)
                     )
 
-                // Nhãn "QUAN" khắc chìm tinh tế phía trên
+                // Nhãn "Ô QUAN" khắc chìm tinh tế phía trên
                 VStack {
-                    Text("QUAN")
-                        .font(.system(size: max(9, min(11, minDim * 0.12)), weight: .bold, design: .serif))
-                        .tracking(1.6)
-                        .foregroundStyle(FolkTheme.warmGold.opacity(pit.hasQuan ? 0.62 : 0.25))
+                    Text("Ô QUAN")
+                        .font(.system(size: max(9, min(11.5, minDim * 0.125)), weight: .bold, design: .serif))
+                        .tracking(1.4)
+                        .foregroundStyle(FolkTheme.warmGold.opacity(pit.hasQuan ? 0.72 : 0.30))
                         .padding(.top, 8)
                     Spacer()
                 }
@@ -399,26 +416,34 @@ struct QuanPitView: View {
                         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: pit.hasQuan)
                 }
 
-                // Huy hiệu tổng điểm / quân dân phía dưới ô Quan
+                // Huy hiệu rõ ràng phía dưới ô Quan: "Quan 10đ" (+ số dân nếu có) hoặc "Trống"
                 VStack {
                     Spacer()
                     HStack(spacing: 4) {
                         if pit.hasQuan {
-                            Text("Q")
-                                .font(.system(size: 10, weight: .black, design: .serif))
+                            Text("Quan \(rules.quanValue)đ")
+                                .font(.system(size: 10, weight: .black, design: .rounded))
                                 .foregroundStyle(FolkTheme.inkBrown)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2.5)
                                 .background(Capsule().fill(FolkTheme.brightGold))
+                                .shadow(color: Color.black.opacity(0.35), radius: 2, y: 1)
                         }
-                        if pit.danCount > 0 || !pit.hasQuan {
+                        if pit.danCount > 0 {
                             PitCountBadge(
                                 count: pit.danCount,
                                 isHighlighted: isActiveStep || isCaptureHighlight
                             )
+                        } else if !pit.hasQuan {
+                            Text("Trống")
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundStyle(FolkTheme.parchment.opacity(0.6))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.black.opacity(0.45)))
                         }
                     }
-                    .padding(.bottom, 7)
+                    .padding(.bottom, 8)
                     .offset(x: isLeftSide ? 4 : -4)
                 }
             }

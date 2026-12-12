@@ -208,9 +208,10 @@ final class GameEngineTests: XCTestCase {
     func testSellLandPitsAndPlayFromBoughtPit() {
         let rules = GameRules.standard
         var finished = BoardState.initial(rules: rules)
+        // Ngưỡng hòa vốn 5-5 là 35đ mỗi bên (25 dân + 10đ Quan)
         finished.bottomCapturedQuan = 2
-        finished.bottomCapturedDan = 37 // 57 điểm
-        finished.topCapturedDan = 13    // 13 điểm (cần 25 -> thiếu 12 dân -> bán 2 ô ruộng + nợ lẻ 2 dân!)
+        finished.bottomCapturedDan = 27 // 47 điểm
+        finished.topCapturedDan = 23    // 23 điểm (hụt ngưỡng 35 đúng 12 dân -> bán 2 ô ruộng + nợ lẻ 2 dân!)
         finished.isGameOver = true
         finished.winner = .bottom
 
@@ -252,15 +253,15 @@ final class GameEngineTests: XCTestCase {
         for i in 0...4 { owners[i] = .bottom }
         for i in 6...10 { owners[i] = .top }
         owners[6] = .bottom
-        owners[7] = .bottom // Top đang bị cầm 2 ô (còn 3 ô)
+        owners[7] = .bottom // Top đang bị cầm 2 ô (3 ô, ngưỡng 25đ); Bottom đang có 7 ô (ngưỡng 45đ)
 
         var state = BoardState.initial(rules: rules, pitOwners: owners)
         state.topCapturedQuan = 1
-        state.topCapturedDan = 30    // 40 điểm (thắng ván!)
+        state.topCapturedDan = 20    // 30 điểm (vượt ngưỡng 25đ đúng +5đ!)
         state.bottomCapturedQuan = 1
-        state.bottomCapturedDan = 20 // 30 điểm (đang có 7 ô cần 35 -> thiếu 5 -> trả lại 1 ô!)
+        state.bottomCapturedDan = 30 // 40 điểm (hụt ngưỡng 45đ đúng 5đ -> Top chuộc lại 1 ô!)
         state.isGameOver = true
-        state.winner = .top
+        state.winner = .bottom
 
         let settlement = state.computeNextRoundSettlement(rules: rules)
         XCTAssertFalse(settlement.isMatchOver)
@@ -272,9 +273,10 @@ final class GameEngineTests: XCTestCase {
     func testMatchBankruptcyWhenLosingAllPitsOrDebtAtLeast25() {
         let rules = GameRules.standard
         var finished = BoardState.initial(rules: rules)
+        // Top hụt ngưỡng 35 đúng 25 dân (10 điểm so với 35) -> mất sạch cả 5 ô ruộng -> Thua chung cuộc!
         finished.bottomCapturedQuan = 2
-        finished.bottomCapturedDan = 50 // 70 điểm
-        finished.topCapturedDan = 0     // 0 điểm (thiếu đúng 25 dân -> mất sạch 5 ô ruộng!)
+        finished.bottomCapturedDan = 40 // 60 điểm
+        finished.topCapturedDan = 10    // 10 điểm
         finished.isGameOver = true
         finished.winner = .bottom
 

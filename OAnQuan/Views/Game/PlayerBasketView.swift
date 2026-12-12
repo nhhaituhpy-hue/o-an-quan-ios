@@ -15,6 +15,7 @@ struct PlayerBasketView: View {
     let isThinking: Bool
     let receivePulseToken: Int
     let isRotatedForFaceToFace: Bool
+    var onEditName: (() -> Void)? = nil
 
     @State private var turnBlink = false
     @State private var basketBounce = false
@@ -55,10 +56,26 @@ struct PlayerBasketView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(name)
-                            .font(.system(size: 13, weight: .bold, design: .serif))
-                            .foregroundStyle(isCurrentTurn ? FolkTheme.brightGold : FolkTheme.parchment)
-                            .lineLimit(1)
+                        if let onEditName {
+                            Button(action: onEditName) {
+                                HStack(spacing: 4) {
+                                    Text(name)
+                                        .font(.system(size: 13.5, weight: .bold, design: .serif))
+                                        .foregroundStyle(isCurrentTurn ? FolkTheme.brightGold : FolkTheme.parchment)
+                                        .lineLimit(1)
+                                    Image(systemName: "pencil.circle.fill")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(FolkTheme.warmGold.opacity(0.8))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Đổi tên \(name)")
+                        } else {
+                            Text(name)
+                                .font(.system(size: 13.5, weight: .bold, design: .serif))
+                                .foregroundStyle(isCurrentTurn ? FolkTheme.brightGold : FolkTheme.parchment)
+                                .lineLimit(1)
+                        }
 
                         if ownedPitCount != 5 {
                             Text("\(ownedPitCount) ruộng")

@@ -22,6 +22,30 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
 
+                Section("Tên người chơi") {
+                    HStack {
+                        Text("Tên bạn (Đấu máy)")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        TextField("Bạn", text: $settings.soloPlayerName)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    HStack {
+                        Text("Người chơi 1 (2P)")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        TextField("Người chơi 1", text: $settings.player1Name)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    HStack {
+                        Text("Người chơi 2 (2P)")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        TextField("Người chơi 2", text: $settings.player2Name)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+
                 Section("Chế độ 2 Người") {
                     Toggle("Xoay giỏ Người chơi 2 (ngồi đối diện)", isOn: $settings.faceToFaceRotation)
                 }
