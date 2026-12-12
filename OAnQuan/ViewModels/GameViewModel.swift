@@ -578,51 +578,55 @@ final class GameViewModel: ObservableObject {
                 try? await sleepSeconds(0.46 * mult())
                 if Task.isCancelled { return }
 
-            case let .drop(player, fromPitIndex, toPitIndex, remainingInHand):
-                // Nhịp rải chậm rãi, êm ái 60/120fps không phanh dừng giữa các ô:
-                // 0.44s mỗi ô ở mức 1x (~2.2 viên/giây), đúng 1 nhịp chờ duy nhất -> chuyển ô liền mạch 0ms giật!
-                let stepDur = max(0.22, 0.44 * mult())
+            case let .drop(player, _, toPitIndex, remainingInHand):
+                // Đồng bộ 100% pha chuyển động giữa bàn tay và viên sỏi:
+                // 1) Bàn tay lướt êm từ ô trước sang ĐÚNG TRÊN TÂM ô đích (lúc này viên sỏi vẫn đang trên tay!)
+                // 2) Khi tay đã tới đúng ô đích -> đầu ngón tay gật nhẹ thả 1 viên sỏi rơi thẳng xuống hốc gỗ!
+                // 3) Viên sỏi chạm đáy -> kêu lách cách + gợn sóng + cộng +1 vào ô!
+                let glideDur = max(0.14, 0.25 * mult())
+                let fallDur = max(0.10, 0.16 * mult())
                 let isLastStoneInHand = (remainingInHand == 0)
 
-                // 1) Tay lướt đều mượt mà thuần CoreAnimation (.linear giữa chừng, .easeOut ở viên cuối)
-                let nextPulse = (fx.floatingHand?.dropPulse ?? 0) + 1
-                let handAnim: Animation = isLastStoneInHand
-                    ? .easeOut(duration: stepDur)
-                    : .linear(duration: stepDur)
-                withAnimation(handAnim) {
+                // Pha 1: Bàn tay lướt mượt sang đúng phía trên ô đích (vẫn giữ nguyên số sỏi đang cầm)
+                let currentPulse = fx.floatingHand?.dropPulse ?? 0
+                withAnimation(.easeInOut(duration: glideDur)) {
                     fx.floatingHand = FloatingHandState(
                         pitIndex: toPitIndex,
-                        stonesRemaining: remainingInHand,
+                        stonesRemaining: remainingInHand + 1,
                         player: player,
                         isPickingUp: false,
-                        dropPulse: nextPulse
+                        dropPulse: currentPulse
                     )
                 }
+                try? await sleepSeconds(glideDur)
+                if Task.isCancelled { return }
 
-                // 2) Viên sỏi tách ra từ vị trí tay lướt xuống tâm hốc gỗ đúng khớp lúc tay tới ô
+                // Pha 2: Tay ĐÃ TỚI Ô -> đầu ngón tay gật nhẹ thả 1 viên rơi thẳng từ đầu ngón xuống tâm ô!
+                fx.floatingHand = FloatingHandState(
+                    pitIndex: toPitIndex,
+                    stonesRemaining: remainingInHand,
+                    player: player,
+                    isPickingUp: false,
+                    dropPulse: currentPulse + 1
+                )
+
                 if let toPt = pitCenters[toPitIndex] {
-                    let fromPt = pitCenters[fromPitIndex] ?? toPt
-                    let releasePt = CGPoint(
-                        x: fromPt.x * 0.45 + toPt.x * 0.55,
-                        y: fromPt.y * 0.45 + toPt.y * 0.55 - 36
-                    )
                     spawnFlyingStone(
-                        from: releasePt,
+                        from: CGPoint(x: toPt.x, y: toPt.y - 26),
                         to: toPt,
                         isQuan: false,
                         seed: toPitIndex * 17 + remainingInHand,
                         delay: 0,
-                        duration: stepDur,
+                        duration: fallDur,
                         arcHeight: 0,
                         style: .handDrop
                     )
                 }
 
-                // Đúng 1 nhịp duy nhất khớp trọn thời gian lướt -> tránh lệch khung hình 60Hz trên iPad Mini!
-                try? await sleepSeconds(stepDur)
+                try? await sleepSeconds(fallDur)
                 if Task.isCancelled { return }
 
-                // 3) Sỏi chạm đáy hốc gỗ -> cập nhật gọn 1 lần, âm thanh phát ở background queue (0ms chặn UI)
+                // Pha 3: Viên sỏi chạm đáy hốc gỗ -> cập nhật gọn 1 lần, âm thanh chạy background queue
                 activePitIndex = toPitIndex
                 boardState.pits[toPitIndex].danCount += 1
                 triggerRipple(at: toPitIndex, color: FolkTheme.warmGold, withSparks: true)
@@ -630,7 +634,7 @@ final class GameViewModel: ObservableObject {
                 HapticManager.shared.stoneDrop()
 
                 if isLastStoneInHand {
-                    try? await sleepSeconds(0.12 * mult())
+                    try? await sleepSeconds(0.10 * mult())
                     if Task.isCancelled { return }
                 }
 
