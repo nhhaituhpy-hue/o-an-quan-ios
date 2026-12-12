@@ -60,8 +60,10 @@ struct GameView: View {
                             capturedDan: viewModel.boardState.topCapturedDan,
                             debtOwed: viewModel.boardState.topDebtToBottom,
                             netScore: viewModel.score(for: .top),
+                            roundsWon: viewModel.topRoundsWon,
                             isCurrentTurn: !viewModel.boardState.isGameOver && viewModel.boardState.currentTurn == .top,
                             isThinking: viewModel.isAIThinking,
+                            receivePulseToken: viewModel.topBasketPulseToken,
                             isRotatedForFaceToFace: !viewModel.mode.isVsAI && settings.faceToFaceRotation
                         )
 
@@ -75,8 +77,10 @@ struct GameView: View {
                             capturedDan: viewModel.boardState.bottomCapturedDan,
                             debtOwed: viewModel.boardState.bottomDebtToTop,
                             netScore: viewModel.score(for: .bottom),
+                            roundsWon: viewModel.bottomRoundsWon,
                             isCurrentTurn: !viewModel.boardState.isGameOver && viewModel.boardState.currentTurn == .bottom,
                             isThinking: false,
+                            receivePulseToken: viewModel.bottomBasketPulseToken,
                             isRotatedForFaceToFace: false
                         )
                     }
@@ -151,8 +155,8 @@ struct GameView: View {
             }
             .buttonStyle(FolkActionButtonStyle(variant: .subtlePill))
 
-            // Nhãn chế độ chơi
-            Text(viewModel.mode.title)
+            // Nhãn chế độ chơi & số ván
+            Text("Ván \(viewModel.roundNumber) • \(viewModel.mode.title)")
                 .font(.system(size: 11, weight: .semibold, design: .serif))
                 .foregroundStyle(FolkTheme.brightGold)
                 .padding(.horizontal, 10)

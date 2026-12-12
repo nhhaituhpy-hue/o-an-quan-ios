@@ -154,4 +154,62 @@ final class GameEngineTests: XCTestCase {
             XCTAssertEqual(bScore + tScore, expectedTotalPoints, "Tổng điểm ròng cuối ván phải bảo toàn đúng 70 điểm")
         }
     }
+
+    func testGameEndsImmediatelyWhenSecondQuanPieceIsCaptured() {
+        // Luật chuẩn mặc định: Quan trái đã ăn từ trước nhưng có 2 dân rơi lẻ vào ô Quan trái.
+        // Khi Bottom ăn nốt Quan phải -> hết cả 2 quân Quan -> kết thúc ván ngay và ruộng nhà ai nhà nấy thu về!
+        let rules = GameRules.standard
+        XCTAssertFalse(rules.endWhenBothQuansEmpty)
+
+        var state = BoardState.initial(rules: rules)
+        for i in 0..<12 {
+            state.pits[i].danCount = 0
+            state.pits[i].hasQuan = false
+        }
+        state.pits[Pit.leftQuanIndex].danCount = 2 // Dân rơi lẻ vào ô Quan trái đã mất Quan
+        state.pits[Pit.rightQuanIndex].hasQuan = true
+        state.pits[Pit.rightQuanIndex].danCount = 3
+        state.pits[2].danCount = 1 // Bottom bốc ô 2 đi sang phải (+1) -> thả ô 3 -> ô 4 trống -> ăn Quan phải (ô 5)!
+        state.pits[0].danCount = 4 // Ruộng còn lại nhà bottom
+        state.pits[8].danCount = 6 // Ruộng còn lại nhà top
+        state.bottomCapturedQuan = 1
+        state.bottomCapturedDan = 20
+        state.topCapturedDan = 14 // Tổng ban đầu: 2+3+1+4+6 + 20+14 = 50 dân, 2 Quan = 70đ
+
+        let result = GameEngine.executeMove(
+            GameMove(pitIndex: 2, direction: .counterClockwise),
+            on: state,
+            rules: rules
+        )
+
+        let final = result.finalState
+        XCTAssertTrue(final.isGameOver, "Hết 2 quân Quan lớn phải kết thúc ván ngay")
+        XCTAssertEqual(final.danOnSide(for: .bottom), 0)
+        XCTAssertEqual(final.danOnSide(for: .top), 0)
+        XCTAssertEqual(final.netScore(for: .bottom, rules: rules) + final.netScore(for: .top, rules: rules), 70)
+    }
+
+    func testNextRoundCarryOverDebtCalculation() {
+        let rules = GameRules.standard
+        var finished = BoardState.initial(rules: rules)
+        finished.bottomCapturedQuan = 2
+        finished.bottomCapturedDan = 32 // 52 điểm
+        finished.topCapturedDan = 18    // 18 điểm (< 25 -> thiếu 7 quân xếp ruộng!)
+        finished.isGameOver = true
+        finished.winner = .bottom
+
+        let carry = finished.nextRoundCarryOverDebt(rules: rules)
+        XCTAssertEqual(carry.bottomDebt, 0)
+        XCTAssertEqual(carry.topDebt, 7)
+
+        let round2 = BoardState.initial(
+            rules: rules,
+            startingPlayer: .top,
+            carriedBottomDebt: carry.bottomDebt,
+            carriedTopDebt: carry.topDebt
+        )
+        XCTAssertEqual(round2.topDebtToBottom, 7)
+        XCTAssertEqual(round2.netScore(for: .bottom, rules: rules), 7)
+        XCTAssertEqual(round2.netScore(for: .top, rules: rules), -7)
+    }
 }

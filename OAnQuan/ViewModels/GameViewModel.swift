@@ -10,8 +10,19 @@ struct FloatingHandState: Equatable {
     var isPickingUp: Bool
 }
 
-/// Một viên sỏi hoặc quân Quan đang bay trên màn hình (thả sỏi, gom ăn về giỏ, hoặc rải lại).
+/// Một viên sỏi hoặc quân Quan đang bay trên màn hình (thả rơi xuống ô, gom ăn về giỏ, hoặc rải lại).
 struct FlyingStoneItem: Identifiable, Equatable {
+    enum MotionStyle: Equatable {
+        /// Thả từ nắm tay rơi thẳng xuống hốc gỗ kèm độ nảy nhẹ
+        case handDrop
+        /// Bay vòng cung gom về giỏ khi ăn sỏi dân
+        case captureSweep
+        /// Bay hoành tráng kèm hào quang vàng khi ăn quân Quan
+        case quanSweep
+        /// Rải lại từ giỏ về 5 ô ruộng
+        case refillScatter
+    }
+
     let id: UUID
     let fromPoint: CGPoint
     let toPoint: CGPoint
@@ -20,6 +31,7 @@ struct FlyingStoneItem: Identifiable, Equatable {
     let delay: Double
     let duration: Double
     let arcHeight: CGFloat
+    let style: MotionStyle
 }
 
 /// Thông báo nổi trên bàn cờ (Bốc tiếp, Ăn quân, Ăn Quan, Ăn kép, Rải lại, Vay quân...).
@@ -40,14 +52,39 @@ struct FloatingCallout: Identifiable, Equatable {
     }
 }
 
-/// Vòng gợn sóng khi sỏi rơi xuống ô gỗ.
+/// Vòng gợn sóng + tia bụi gỗ khi sỏi rơi xuống hốc gỗ.
 struct PitRipple: Identifiable, Equatable {
     let id = UUID()
     let pitIndex: Int
     let color: Color
+    let withSparks: Bool
 }
 
-/// ViewModel trung tâm điều phối toàn bộ luồng chơi, hoạt ảnh từng bước, thao tác bốc/vuốt/gom ăn và AI.
+/// Hiệu ứng vòng ánh sáng quét gom sỏi hoặc pháo hoa vàng khi ăn Quan ngay tại ô bị ăn.
+struct CaptureBurstEffect: Identifiable, Equatable {
+    let id = UUID()
+    let pitIndex: Int
+    let isQuan: Bool
+}
+
+/// Con số điểm bay lên ngay tại giỏ của người chơi khi sỏi gom ăn vừa chạm giỏ.
+struct BasketGainPopup: Identifiable, Equatable {
+    let id = UUID()
+    let player: Player
+    let text: String
+    let isQuan: Bool
+}
+
+/// Nhắc nhở ngắn khi chuyển sang lượt người chơi mới.
+struct TurnAnnouncement: Identifiable, Equatable {
+    let id = UUID()
+    let player: Player
+    let title: String
+    let subtitle: String
+}
+
+/// ViewModel trung tâm điều phối toàn bộ luồng chơi, hoạt ảnh mượt mà từng bước,
+/// hiệu ứng thả sỏi / gom ăn / ăn Quan, nhắc lượt nhấp nháy, chuỗi nhiều ván (vay quân) và AI.
 @MainActor
 final class GameViewModel: ObservableObject {
 
@@ -56,6 +93,11 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var mode: GameMode
     @Published private(set) var rules: GameRules
     @Published private(set) var boardState: BoardState
+
+    /// Chuỗi nhiều ván liên tiếp (Ván 1, Ván 2...)
+    @Published private(set) var roundNumber: Int = 1
+    @Published private(set) var bottomRoundsWon: Int = 0
+    @Published private(set) var topRoundsWon: Int = 0
 
     @Published var selectedPitIndex: Int? = nil
     @Published var hoveredSwipeDirection: MoveDirection? = nil
@@ -70,13 +112,19 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var floatingHand: FloatingHandState? = nil
     @Published private(set) var flyingStones: [FlyingStoneItem] = []
     @Published private(set) var activePitIndex: Int? = nil
+    @Published private(set) var impactPitIndex: Int? = nil
     @Published private(set) var highlightedEmptyPitIndex: Int? = nil
     @Published private(set) var highlightedCapturePitIndex: Int? = nil
     @Published private(set) var activeRipples: [PitRipple] = []
+    @Published private(set) var activeCaptureBursts: [CaptureBurstEffect] = []
+    @Published private(set) var basketGainPopups: [BasketGainPopup] = []
+    @Published private(set) var bottomBasketPulseToken: Int = 0
+    @Published private(set) var topBasketPulseToken: Int = 0
     @Published private(set) var floatingCallout: FloatingCallout? = nil
+    @Published private(set) var turnAnnouncement: TurnAnnouncement? = nil
     @Published private(set) var showGameOverOverlay: Bool = false
 
-    // MARK: - Board Coordinate Cache (cho hoạt ảnh bay chính xác giữa các ô và giỏ quân)
+    // MARK: - Board Coordinate Cache
 
     var pitCenters: [Int: CGPoint] = [:]
     var bottomBasketCenter: CGPoint = .zero
@@ -91,6 +139,7 @@ final class GameViewModel: ObservableObject {
     private var animationTask: Task<Void, Never>?
     private var aiTask: Task<Void, Never>?
     private var calloutTask: Task<Void, Never>?
+    private var turnBannerTask: Task<Void, Never>?
 
     init(mode: GameMode, settings: SettingsStore) {
         self.mode = mode
@@ -98,12 +147,14 @@ final class GameViewModel: ObservableObject {
         self.rules = settings.rules
         self.boardState = BoardState.initial(rules: settings.rules, startingPlayer: .bottom)
         self.statusBannerText = Self.turnText(for: .bottom, mode: mode)
+        announceTurn(for: .bottom)
     }
 
     deinit {
         animationTask?.cancel()
         aiTask?.cancel()
         calloutTask?.cancel()
+        turnBannerTask?.cancel()
     }
 
     // MARK: - Computed Helpers
@@ -147,7 +198,6 @@ final class GameViewModel: ObservableObject {
 
     // MARK: - User Interactions
 
-    /// Chạm vào ô dân để bốc chuẩn bị chọn chiều rải (hoặc bỏ chọn nếu chạm lại).
     func tapPit(_ index: Int) {
         guard canSelectPit(index) else {
             if selectedPitIndex != nil {
@@ -170,14 +220,12 @@ final class GameViewModel: ObservableObject {
         }
     }
 
-    /// Bỏ chọn ô đang chọn khi chạm ra vùng trống.
     func clearSelection() {
         guard !isAnimating else { return }
         selectedPitIndex = nil
         hoveredSwipeDirection = nil
     }
 
-    /// Thực hiện rải quân theo chiều người dùng chọn (bấm mũi tên hoặc vuốt trực tiếp trên ô).
     func commitMove(pitIndex: Int, direction: MoveDirection) {
         guard isHumanTurn,
               boardState.currentTurn.ownsPit(pitIndex),
@@ -186,8 +234,8 @@ final class GameViewModel: ObservableObject {
         selectedPitIndex = nil
         hoveredSwipeDirection = nil
         hintMove = nil
+        turnAnnouncement = nil
 
-        // Lưu lại trạng thái trước lượt để hỗ trợ Đi lại (Undo)
         undoStack.append(boardState)
         if undoStack.count > 25 {
             undoStack.removeFirst()
@@ -198,7 +246,6 @@ final class GameViewModel: ObservableObject {
         runMoveWithAnimation(move)
     }
 
-    /// Gợi ý nước đi tốt nhất cho người chơi hiện tại.
     func requestHint() {
         guard isHumanTurn else { return }
         SoundManager.shared.play(.uiTap, volume: 0.6)
@@ -225,7 +272,6 @@ final class GameViewModel: ObservableObject {
         }
     }
 
-    /// Quay lại lượt trước đó.
     func undoLastTurn() {
         guard let previous = undoStack.popLast() else { return }
         cancelAllRunningWork()
@@ -237,18 +283,22 @@ final class GameViewModel: ObservableObject {
         hintMove = nil
         showGameOverOverlay = false
         statusBannerText = Self.turnText(for: boardState.currentTurn, mode: mode)
+        announceTurn(for: boardState.currentTurn)
 
         SoundManager.shared.play(.uiTap, volume: 0.7)
         HapticManager.shared.tap()
     }
 
-    /// Khởi tạo lại ván mới với luật mới nhất trong Settings.
+    /// Chơi lại mới hoàn toàn từ Ván 1 (xóa nợ vay & tỷ số ván).
     func restartGame(newMode: GameMode? = nil) {
         cancelAllRunningWork()
         if let newMode {
             self.mode = newMode
         }
         self.rules = settings.rules
+        self.roundNumber = 1
+        self.bottomRoundsWon = 0
+        self.topRoundsWon = 0
         self.boardState = BoardState.initial(rules: self.rules, startingPlayer: .bottom)
         self.undoStack.removeAll()
         self.canUndo = false
@@ -260,13 +310,79 @@ final class GameViewModel: ObservableObject {
 
         SoundManager.shared.play(.uiTap, volume: 0.7)
         HapticManager.shared.tap()
+        announceTurn(for: .bottom)
     }
 
-    /// Đồng bộ luật chơi nếu người dùng đổi cài đặt khi ván chưa bắt đầu (turnCount == 0).
+    /// Sang ván tiếp theo theo luật truyền thống: bên nào dưới 25 điểm (không đủ 5×5 quân xếp ruộng)
+    /// sẽ vay số quân còn thiếu của đối thủ và mang khoản nợ đó sang ván sau!
+    func startNextRoundWithBorrowing() {
+        let carry = boardState.nextRoundCarryOverDebt(rules: rules)
+        let previousWinner = boardState.winner
+        cancelAllRunningWork()
+
+        self.rules = settings.rules
+        self.roundNumber += 1
+        // Người thua ván trước (hoặc đổi luân phiên) được đi trước ở ván mới cho cân bằng
+        let starter: Player
+        if case .vsAI = mode {
+            starter = .bottom
+        } else if let winner = previousWinner {
+            starter = winner.opponent
+        } else {
+            starter = (roundNumber % 2 == 1) ? .bottom : .top
+        }
+
+        self.boardState = BoardState.initial(
+            rules: self.rules,
+            startingPlayer: starter,
+            carriedBottomDebt: carry.bottomDebt,
+            carriedTopDebt: carry.topDebt
+        )
+        self.undoStack.removeAll()
+        self.canUndo = false
+        self.selectedPitIndex = nil
+        self.hoveredSwipeDirection = nil
+        self.hintMove = nil
+        self.showGameOverOverlay = false
+        self.statusBannerText = Self.turnText(for: starter, mode: self.mode)
+
+        SoundManager.shared.play(.refill, volume: 0.85)
+        HapticManager.shared.tap()
+
+        if carry.bottomDebt > 0 {
+            showCallout(
+                title: "Ván \(roundNumber) • Vay \(carry.bottomDebt) quân",
+                subtitle: "\(playerName(for: .bottom)) thiếu quân xếp ruộng, vay \(carry.bottomDebt) dân sang ván mới",
+                style: .refill,
+                anchorPitIndex: nil,
+                duration: 2.6
+            )
+        } else if carry.topDebt > 0 {
+            showCallout(
+                title: "Ván \(roundNumber) • Vay \(carry.topDebt) quân",
+                subtitle: "\(playerName(for: .top)) thiếu quân xếp ruộng, vay \(carry.topDebt) dân sang ván mới",
+                style: .refill,
+                anchorPitIndex: nil,
+                duration: 2.6
+            )
+        } else {
+            announceTurn(for: starter)
+        }
+
+        if starter == .top, case .vsAI = mode {
+            triggerAIIfNeeded()
+        }
+    }
+
     func syncRulesIfAtStart() {
         if boardState.turnCount == 0 && !isAnimating {
             rules = settings.rules
-            boardState = BoardState.initial(rules: rules, startingPlayer: .bottom)
+            boardState = BoardState.initial(
+                rules: rules,
+                startingPlayer: boardState.currentTurn,
+                carriedBottomDebt: boardState.bottomDebtToTop,
+                carriedTopDebt: boardState.topDebtToBottom
+            )
         }
     }
 
@@ -276,7 +392,7 @@ final class GameViewModel: ObservableObject {
         HapticManager.shared.tap()
     }
 
-    // MARK: - Animation Pipeline
+    // MARK: - Animation Pipeline (Nhịp thả sỏi êm, rõ từng viên + hiệu ứng gom ăn & ăn Quan)
 
     private func runMoveWithAnimation(_ move: GameMove) {
         let initialBoard = boardState
@@ -309,14 +425,14 @@ final class GameViewModel: ObservableObject {
                         subtitle: "+\(stoneCount) quân trên tay",
                         style: .relay,
                         anchorPitIndex: pitIndex,
-                        duration: 0.85 * mult()
+                        duration: 1.05 * mult()
                     )
-                    try? await sleepSeconds(0.18 * mult())
+                    try? await sleepSeconds(0.32 * mult())
                     if Task.isCancelled { return }
                 }
 
-                // Rút quân khỏi ô lên nắm tay
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.76)) {
+                // Rút quân khỏi ô nhấc lên nắm tay
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.74)) {
                     boardState.pits[pitIndex].danCount = 0
                     floatingHand = FloatingHandState(
                         pitIndex: pitIndex,
@@ -325,20 +441,36 @@ final class GameViewModel: ObservableObject {
                         isPickingUp: true
                     )
                 }
+                triggerRipple(at: pitIndex, color: FolkTheme.parchment.opacity(0.75), withSparks: false)
                 SoundManager.shared.play(.pickup, volume: 0.85)
                 HapticManager.shared.pickup()
                 statusBannerText = isRelay
                     ? "\(playerName(for: player)) bốc nối tiếp (\(stoneCount) quân)..."
                     : "\(playerName(for: player)) đang rải \(stoneCount) quân..."
 
-                try? await sleepSeconds(0.32 * mult())
+                try? await sleepSeconds(0.46 * mult())
                 if Task.isCancelled { return }
 
-            case let .drop(player, fromPitIndex, toPitIndex, remainingInHand):
-                let dropDur = max(0.11, 0.22 * mult())
+            case let .drop(player, _, toPitIndex, remainingInHand):
+                // Nhịp rải chậm rãi, mượt mà để thấy rõ tay di chuyển -> viên sỏi rơi xuống hốc gỗ -> nảy nhẹ & tỏa bụi
+                let glideDur = max(0.12, 0.21 * mult())
+                let fallDur = max(0.11, 0.19 * mult())
+                let settleDur = max(0.05, 0.09 * mult())
 
-                // Di chuyển tay đến ô đích
-                withAnimation(.easeInOut(duration: dropDur * 0.78)) {
+                // 1) Nắm tay lướt êm sang phía trên ô đích
+                withAnimation(.easeInOut(duration: glideDur)) {
+                    floatingHand = FloatingHandState(
+                        pitIndex: toPitIndex,
+                        stonesRemaining: remainingInHand + 1,
+                        player: player,
+                        isPickingUp: false
+                    )
+                }
+                try? await sleepSeconds(glideDur * 0.78)
+                if Task.isCancelled { return }
+
+                // 2) Viên sỏi tách khỏi tay rơi thẳng xuống tâm hốc gỗ
+                withAnimation(.easeOut(duration: 0.12)) {
                     floatingHand = FloatingHandState(
                         pitIndex: toPitIndex,
                         stonesRemaining: remainingInHand,
@@ -347,39 +479,43 @@ final class GameViewModel: ObservableObject {
                     )
                 }
 
-                // Bay 1 viên sỏi từ ô trước / tay rơi vào ô đích
-                if let fromPt = pitCenters[fromPitIndex], let toPt = pitCenters[toPitIndex] {
+                if let toPt = pitCenters[toPitIndex] {
                     spawnFlyingStone(
-                        from: CGPoint(x: fromPt.x, y: fromPt.y - 18),
+                        from: CGPoint(x: toPt.x, y: toPt.y - 36),
                         to: toPt,
                         isQuan: false,
                         seed: toPitIndex * 17 + remainingInHand,
                         delay: 0,
-                        duration: dropDur * 0.72,
-                        arcHeight: 24
+                        duration: fallDur,
+                        arcHeight: 8,
+                        style: .handDrop
                     )
                 }
 
-                try? await sleepSeconds(dropDur * 0.68)
+                try? await sleepSeconds(fallDur * 0.88)
                 if Task.isCancelled { return }
 
-                // Sỏi chạm xuống ô gỗ
+                // 3) Sỏi chạm đáy hốc gỗ -> cộng viên, nảy nhẹ hốc gỗ, gợn sóng + tia bụi gỗ, tiếng sỏi lách cách!
                 activePitIndex = toPitIndex
-                boardState.pits[toPitIndex].danCount += 1
-                triggerRipple(at: toPitIndex, color: FolkTheme.warmGold)
+                impactPitIndex = toPitIndex
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) {
+                    boardState.pits[toPitIndex].danCount += 1
+                }
+                triggerRipple(at: toPitIndex, color: FolkTheme.warmGold, withSparks: true)
                 SoundManager.shared.playStoneDrop()
                 HapticManager.shared.stoneDrop()
 
-                try? await sleepSeconds(dropDur * 0.36)
+                try? await sleepSeconds(settleDur)
+                impactPitIndex = nil
                 if Task.isCancelled { return }
 
             case let .capture(player, emptyPitIndex, targetPitIndex, capturedDan, capturedQuan, pointsEarned, comboIndex):
-                // Hạ tay chuẩn bị gom ăn
-                withAnimation(.easeOut(duration: 0.16)) {
+                // Hạ tay để chuẩn bị hiệu ứng gom ăn hoành tráng
+                withAnimation(.easeOut(duration: 0.2)) {
                     floatingHand = nil
                 }
 
-                // Nhấn mạnh ô đệm trống + ô mục tiêu sắp bị gom ăn
+                // 1) Nhấn mạnh ô đệm trống + ô mục tiêu sắp bị gom ăn
                 highlightedEmptyPitIndex = emptyPitIndex
                 highlightedCapturePitIndex = targetPitIndex
                 activePitIndex = targetPitIndex
@@ -388,47 +524,60 @@ final class GameViewModel: ObservableObject {
                 if capturedQuan {
                     calloutTitle = comboIndex > 1 ? "ĂN QUAN LIÊN HOÀN!" : "ĂN QUAN! +\(pointsEarned)"
                 } else if comboIndex >= 3 {
-                    calloutTitle = "LIÊN HOÀN x\(comboIndex)! +\(pointsEarned)"
+                    calloutTitle = "LIÊN HOÀN ×\(comboIndex)! +\(pointsEarned)"
                 } else if comboIndex == 2 {
-                    calloutTitle = "ĂN KÉP x2! +\(pointsEarned)"
+                    calloutTitle = "ĂN KÉP ×2! +\(pointsEarned)"
                 } else {
-                    calloutTitle = "ĂN +\(pointsEarned)!"
+                    calloutTitle = "ĂN SỎI +\(pointsEarned)!"
                 }
 
                 let calloutSubtitle: String?
                 if capturedQuan {
-                    calloutSubtitle = capturedDan > 0 ? "1 Quan + \(capturedDan) dân" : "Trọn ô Quan!"
+                    calloutSubtitle = capturedDan > 0 ? "1 Quân Quan + \(capturedDan) dân thu về giỏ!" : "Thu trọn Quân Quan về giỏ!"
                 } else {
-                    calloutSubtitle = "\(capturedDan) quân dân về giỏ"
+                    calloutSubtitle = "Gom \(capturedDan) quân dân về giỏ"
                 }
 
                 showCallout(
                     title: calloutTitle,
                     subtitle: calloutSubtitle,
                     style: capturedQuan ? .quanCapture : .capture,
-                    anchorPitIndex: targetPitIndex,
-                    duration: (capturedQuan ? 1.35 : 1.05) * mult()
+                    anchorPitIndex: capturedQuan ? nil : targetPitIndex,
+                    duration: (capturedQuan ? 1.85 : 1.30) * mult()
                 )
-                statusBannerText = "\(playerName(for: player)) gom ăn +\(pointsEarned) điểm!"
+                statusBannerText = capturedQuan
+                    ? "🎉 \(playerName(for: player)) ĂN QUAN (+\(pointsEarned) điểm)!"
+                    : "\(playerName(for: player)) gom ăn +\(pointsEarned) điểm!"
 
-                try? await sleepSeconds(0.22 * mult())
+                // Dừng nhịp để người chơi nhìn rõ ô trống đệm + ô mục tiêu bừng sáng
+                try? await sleepSeconds((capturedQuan ? 0.42 : 0.32) * mult())
                 if Task.isCancelled { return }
 
-                // Tạo chùm sỏi bay gom về giỏ người ăn!
+                // 2) Kích hoạt hiệu ứng quét gom sỏi / pháo hoa vàng ăn Quan ngay tại ô bị ăn
+                triggerCaptureBurst(at: targetPitIndex, isQuan: capturedQuan)
+                triggerRipple(at: targetPitIndex, color: capturedQuan ? FolkTheme.emberRed : FolkTheme.brightGold, withSparks: true)
+                SoundManager.shared.play(capturedQuan ? .quanCapture : .capture, volume: capturedQuan ? 0.98 : 0.90)
+                HapticManager.shared.capture(isQuan: capturedQuan)
+
+                // 3) Phóng dòng sỏi & quân Quan bay vòng cung thu về giỏ người ăn!
                 let basketPoint = (player == .bottom) ? bottomBasketCenter : topBasketCenter
+                let sweepDuration = (capturedQuan ? 0.78 : 0.62) * mult()
+
                 if let sourcePoint = pitCenters[targetPitIndex], basketPoint != .zero {
-                    let visualCount = min(max(capturedDan, 1), 10)
+                    let visualCount = min(max(capturedDan, capturedQuan ? 0 : 1), 14)
                     for i in 0..<visualCount {
-                        let jitterX = CGFloat((i % 3) - 1) * 8
-                        let jitterY = CGFloat((i / 3) - 1) * 6
+                        let angle = Double(i) * 1.15
+                        let jitterX = CGFloat(cos(angle)) * 11
+                        let jitterY = CGFloat(sin(angle)) * 9
                         spawnFlyingStone(
                             from: CGPoint(x: sourcePoint.x + jitterX, y: sourcePoint.y + jitterY),
                             to: basketPoint,
                             isQuan: false,
                             seed: targetPitIndex * 31 + i,
-                            delay: Double(i) * 0.032 * mult(),
-                            duration: 0.44 * mult(),
-                            arcHeight: 48 + CGFloat(i % 3) * 14
+                            delay: Double(i) * 0.042 * mult(),
+                            duration: sweepDuration,
+                            arcHeight: 54 + CGFloat(i % 4) * 16,
+                            style: .captureSweep
                         )
                     }
                     if capturedQuan {
@@ -437,38 +586,46 @@ final class GameViewModel: ObservableObject {
                             to: basketPoint,
                             isQuan: true,
                             seed: targetPitIndex * 99,
-                            delay: 0.04,
-                            duration: 0.56 * mult(),
-                            arcHeight: 68
+                            delay: 0.08 * mult(),
+                            duration: 0.92 * mult(),
+                            arcHeight: 88,
+                            style: .quanSweep
                         )
                     }
                 }
 
-                // Rút quân khỏi ô bị ăn + âm thanh + haptic
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) {
+                // Rút quân khỏi ô bị ăn
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.72)) {
                     boardState.pits[targetPitIndex].danCount = 0
                     boardState.pits[targetPitIndex].hasQuan = false
                 }
-                triggerRipple(at: targetPitIndex, color: capturedQuan ? FolkTheme.emberRed : FolkTheme.brightGold)
-                SoundManager.shared.play(capturedQuan ? .quanCapture : .capture, volume: capturedQuan ? 0.95 : 0.88)
-                HapticManager.shared.capture(isQuan: capturedQuan)
 
-                try? await sleepSeconds(0.38 * mult())
+                try? await sleepSeconds((capturedQuan ? 0.78 : 0.56) * mult())
                 if Task.isCancelled { return }
 
-                // Cộng điểm vào giỏ ngay khi chùm sỏi bay tới giỏ
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.68)) {
+                // 4) Sỏi chạm vào giỏ -> giỏ nảy sáng + bật chữ "+điểm" bay lên ngay tại giỏ + nhảy số điểm!
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.65)) {
                     boardState.addCaptured(dan: capturedDan, quan: capturedQuan, to: player)
+                    if player == .bottom {
+                        bottomBasketPulseToken += 1
+                    } else {
+                        topBasketPulseToken += 1
+                    }
                 }
+                spawnBasketGainPopup(
+                    for: player,
+                    text: capturedQuan ? "+\(pointsEarned) QUAN!" : "+\(pointsEarned)",
+                    isQuan: capturedQuan
+                )
 
-                try? await sleepSeconds((capturedQuan ? 0.46 : 0.28) * mult())
+                try? await sleepSeconds((capturedQuan ? 0.62 : 0.36) * mult())
                 if Task.isCancelled { return }
 
                 highlightedEmptyPitIndex = nil
                 highlightedCapturePitIndex = nil
 
             case let .stopTurn(_, reason, atPitIndex):
-                withAnimation(.easeOut(duration: 0.18)) {
+                withAnimation(.easeOut(duration: 0.22)) {
                     floatingHand = nil
                 }
                 activePitIndex = atPitIndex
@@ -478,36 +635,35 @@ final class GameViewModel: ObservableObject {
                         subtitle: "Cần ít nhất \(rules.minDanToCaptureQuan) dân ở ô Quan",
                         style: .warning,
                         anchorPitIndex: atPitIndex,
-                        duration: 1.3
+                        duration: 1.5
                     )
-                    try? await sleepSeconds(0.55 * mult())
+                    try? await sleepSeconds(0.65 * mult())
                 } else if reason == .hitQuanPit {
-                    triggerRipple(at: atPitIndex, color: FolkTheme.parchment.opacity(0.6))
-                    try? await sleepSeconds(0.24 * mult())
+                    triggerRipple(at: atPitIndex, color: FolkTheme.parchment.opacity(0.65), withSparks: false)
+                    try? await sleepSeconds(0.32 * mult())
                 } else {
-                    try? await sleepSeconds(0.18 * mult())
+                    try? await sleepSeconds(0.24 * mult())
                 }
                 if Task.isCancelled { return }
 
             case let .refill(player, fromOwnDan, borrowedDan, placedPits):
                 let title = borrowedDan > 0 ? "Rải lại • Vay \(borrowedDan) quân!" : "Hết dân • Rải lại 5 quân"
                 let subtitle = borrowedDan > 0
-                    ? "\(playerName(for: player)) lấy \(fromOwnDan) dân và vay đối thủ \(borrowedDan) dân"
-                    : "\(playerName(for: player)) rải lại 5 quân từ giỏ"
+                    ? "\(playerName(for: player)) lấy \(fromOwnDan) dân và mượn đối thủ \(borrowedDan) dân"
+                    : "\(playerName(for: player)) lấy 5 dân từ giỏ rải vào 5 ô ruộng"
 
                 showCallout(
                     title: title,
                     subtitle: subtitle,
                     style: .refill,
                     anchorPitIndex: nil,
-                    duration: 1.45 * mult()
+                    duration: 1.8 * mult()
                 )
                 statusBannerText = title
                 SoundManager.shared.play(.refill, volume: 0.88)
                 HapticManager.shared.refill()
 
-                // Trừ quân trong giỏ tương ứng
-                withAnimation(.easeInOut(duration: 0.25)) {
+                withAnimation(.easeInOut(duration: 0.28)) {
                     boardState.removeDan(fromOwnDan, from: player)
                     if borrowedDan > 0 {
                         boardState.removeDan(borrowedDan, from: player.opponent)
@@ -526,38 +682,40 @@ final class GameViewModel: ObservableObject {
                             to: dst,
                             isQuan: false,
                             seed: pitIndex * 43 + offset,
-                            delay: Double(offset) * 0.08 * mult(),
-                            duration: 0.36 * mult(),
-                            arcHeight: 40
+                            delay: Double(offset) * 0.11 * mult(),
+                            duration: 0.44 * mult(),
+                            arcHeight: 44,
+                            style: .refillScatter
                         )
                     }
                 }
 
-                try? await sleepSeconds(0.32 * mult())
+                try? await sleepSeconds(0.38 * mult())
                 if Task.isCancelled { return }
 
                 for pitIndex in placedPits {
                     if Task.isCancelled { return }
-                    withAnimation(.spring(response: 0.22, dampingFraction: 0.72)) {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.70)) {
                         boardState.pits[pitIndex].danCount += 1
                     }
-                    triggerRipple(at: pitIndex, color: FolkTheme.warmGold)
-                    try? await sleepSeconds(0.08 * mult())
+                    triggerRipple(at: pitIndex, color: FolkTheme.warmGold, withSparks: true)
+                    SoundManager.shared.playStoneDrop()
+                    try? await sleepSeconds(0.11 * mult())
                 }
 
-                try? await sleepSeconds(0.35 * mult())
+                try? await sleepSeconds(0.45 * mult())
                 if Task.isCancelled { return }
 
             case let .endgameSweep(bottomRemaining, topRemaining, bottomPits, topPits):
                 showCallout(
-                    title: "Hết Quan • Thu Quân!",
-                    subtitle: "Gom toàn bộ dân còn lại trên sân",
+                    title: "Hết Quan • Thu Ruộng!",
+                    subtitle: "Ruộng nhà ai nhà nấy thu về giỏ",
                     style: .quanCapture,
                     anchorPitIndex: nil,
-                    duration: 1.5
+                    duration: 1.9
                 )
-                statusBannerText = "Hết Quan tàn dân — Đang thu quân..."
-                SoundManager.shared.play(.capture, volume: 0.9)
+                statusBannerText = "Cả 2 Quan đã hết — Đang thu quân ruộng mỗi bên..."
+                SoundManager.shared.play(.capture, volume: 0.92)
 
                 for (i, idx) in bottomPits.enumerated() {
                     if let src = pitCenters[idx], bottomBasketCenter != .zero {
@@ -566,9 +724,10 @@ final class GameViewModel: ObservableObject {
                             to: bottomBasketCenter,
                             isQuan: false,
                             seed: idx * 19,
-                            delay: Double(i) * 0.06,
-                            duration: 0.48,
-                            arcHeight: 42
+                            delay: Double(i) * 0.08,
+                            duration: 0.60,
+                            arcHeight: 48,
+                            style: .captureSweep
                         )
                     }
                     boardState.pits[idx].danCount = 0
@@ -580,31 +739,42 @@ final class GameViewModel: ObservableObject {
                             to: topBasketCenter,
                             isQuan: false,
                             seed: idx * 23,
-                            delay: Double(i) * 0.06,
-                            duration: 0.48,
-                            arcHeight: 42
+                            delay: Double(i) * 0.08,
+                            duration: 0.60,
+                            arcHeight: 48,
+                            style: .captureSweep
                         )
                     }
                     boardState.pits[idx].danCount = 0
                 }
 
-                try? await sleepSeconds(0.55)
+                try? await sleepSeconds(0.75)
                 if Task.isCancelled { return }
 
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.72)) {
                     boardState.addCaptured(dan: bottomRemaining, quan: false, to: .bottom)
                     boardState.addCaptured(dan: topRemaining, quan: false, to: .top)
+                    if bottomRemaining > 0 { bottomBasketPulseToken += 1 }
+                    if topRemaining > 0 { topBasketPulseToken += 1 }
                 }
-                try? await sleepSeconds(0.45)
+                if bottomRemaining > 0 {
+                    spawnBasketGainPopup(for: .bottom, text: "+\(bottomRemaining) thu ruộng", isQuan: false)
+                }
+                if topRemaining > 0 {
+                    spawnBasketGainPopup(for: .top, text: "+\(topRemaining) thu ruộng", isQuan: false)
+                }
+
+                try? await sleepSeconds(0.65)
                 if Task.isCancelled { return }
             }
         }
 
         // Đồng bộ chính xác tuyệt đối với kết quả từ GameEngine
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(.easeInOut(duration: 0.22)) {
             boardState = finalState
             floatingHand = nil
             activePitIndex = nil
+            impactPitIndex = nil
             highlightedEmptyPitIndex = nil
             highlightedCapturePitIndex = nil
         }
@@ -614,8 +784,9 @@ final class GameViewModel: ObservableObject {
         if finalState.isGameOver {
             handleGameOver(finalState)
         } else {
-            SoundManager.shared.play(.turnSwitch, volume: 0.5)
+            SoundManager.shared.play(.turnSwitch, volume: 0.55)
             statusBannerText = Self.turnText(for: finalState.currentTurn, mode: mode)
+            announceTurn(for: finalState.currentTurn)
             triggerAIIfNeeded()
         }
     }
@@ -639,7 +810,7 @@ final class GameViewModel: ObservableObject {
         aiTask = Task { [weak self] in
             guard let self else { return }
 
-            let thinkDelay = difficulty == .easy ? 0.45 : (difficulty == .medium ? 0.60 : 0.72)
+            let thinkDelay = difficulty == .easy ? 0.55 : (difficulty == .medium ? 0.72 : 0.85)
             let start = Date()
 
             let chosenMove = await Task.detached(priority: .userInitiated) {
@@ -656,9 +827,8 @@ final class GameViewModel: ObservableObject {
             self.isAIThinking = false
             guard let move = chosenMove else { return }
 
-            // Nhá sáng ô máy sắp bốc 1 nhịp ngắn để người chơi dễ quan sát nước đi của máy
             self.activePitIndex = move.pitIndex
-            try? await self.sleepSeconds(0.24 * self.settings.animationSpeed.durationMultiplier)
+            try? await self.sleepSeconds(0.32 * self.settings.animationSpeed.durationMultiplier)
             if Task.isCancelled { return }
 
             self.runMoveWithAnimation(move)
@@ -668,6 +838,12 @@ final class GameViewModel: ObservableObject {
     // MARK: - Game Over & Visual Helpers
 
     private func handleGameOver(_ finalState: BoardState) {
+        if finalState.winner == .bottom {
+            bottomRoundsWon += 1
+        } else if finalState.winner == .top {
+            topRoundsWon += 1
+        }
+
         let userWon: Bool
         switch mode {
         case .vsAI:
@@ -677,19 +853,56 @@ final class GameViewModel: ObservableObject {
         }
 
         if let winner = finalState.winner {
-            statusBannerText = "\(playerName(for: winner)) chiến thắng!"
+            statusBannerText = "\(playerName(for: winner)) chiến thắng Ván \(roundNumber)!"
         } else {
-            statusBannerText = "Hòa nhau đầy kịch tính!"
+            statusBannerText = "Hòa nhau ở Ván \(roundNumber)!"
         }
 
-        SoundManager.shared.play(userWon ? .victory : .defeat, volume: 0.9)
+        SoundManager.shared.play(userWon ? .victory : .defeat, volume: 0.92)
         HapticManager.shared.gameOver(won: userWon)
 
         Task { [weak self] in
-            try? await self?.sleepSeconds(0.45)
+            try? await self?.sleepSeconds(0.55)
             await MainActor.run {
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
                     self?.showGameOverOverlay = true
+                }
+            }
+        }
+    }
+
+    private func announceTurn(for player: Player) {
+        turnBannerTask?.cancel()
+        let title: String
+        let subtitle: String
+        switch (player, mode) {
+        case (.bottom, .vsAI):
+            title = "Đến lượt của Bạn!"
+            subtitle = "Chạm hoặc vuốt ô ruộng hàng dưới để rải"
+        case (.top, .vsAI(let diff)):
+            title = "Đến lượt Máy (\(diff.title))"
+            subtitle = "Máy đang suy nghĩ nước đi..."
+        case (.bottom, .twoPlayers):
+            title = "Đến lượt Người chơi 1!"
+            subtitle = "Chọn ô ruộng ở hàng dưới"
+        case (.top, .twoPlayers):
+            title = "Đến lượt Người chơi 2!"
+            subtitle = "Chọn ô ruộng ở hàng trên"
+        }
+
+        let announcement = TurnAnnouncement(player: player, title: title, subtitle: subtitle)
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+            turnAnnouncement = announcement
+        }
+
+        turnBannerTask = Task { [weak self] in
+            try? await self?.sleepSeconds(1.35)
+            if Task.isCancelled { return }
+            await MainActor.run {
+                if self?.turnAnnouncement?.id == announcement.id {
+                    withAnimation(.easeOut(duration: 0.32)) {
+                        self?.turnAnnouncement = nil
+                    }
                 }
             }
         }
@@ -702,7 +915,8 @@ final class GameViewModel: ObservableObject {
         seed: Int,
         delay: Double,
         duration: Double,
-        arcHeight: CGFloat
+        arcHeight: CGFloat,
+        style: FlyingStoneItem.MotionStyle
     ) {
         let item = FlyingStoneItem(
             id: UUID(),
@@ -712,11 +926,12 @@ final class GameViewModel: ObservableObject {
             colorSeed: seed,
             delay: delay,
             duration: duration,
-            arcHeight: arcHeight
+            arcHeight: arcHeight,
+            style: style
         )
         flyingStones.append(item)
 
-        let cleanupDelay = delay + duration + 0.12
+        let cleanupDelay = delay + duration + 0.14
         Task { [weak self] in
             try? await self?.sleepSeconds(cleanupDelay)
             await MainActor.run {
@@ -725,13 +940,35 @@ final class GameViewModel: ObservableObject {
         }
     }
 
-    private func triggerRipple(at pitIndex: Int, color: Color) {
-        let ripple = PitRipple(pitIndex: pitIndex, color: color)
+    private func triggerRipple(at pitIndex: Int, color: Color, withSparks: Bool) {
+        let ripple = PitRipple(pitIndex: pitIndex, color: color, withSparks: withSparks)
         activeRipples.append(ripple)
         Task { [weak self] in
-            try? await self?.sleepSeconds(0.55)
+            try? await self?.sleepSeconds(0.62)
             await MainActor.run {
                 self?.activeRipples.removeAll { $0.id == ripple.id }
+            }
+        }
+    }
+
+    private func triggerCaptureBurst(at pitIndex: Int, isQuan: Bool) {
+        let burst = CaptureBurstEffect(pitIndex: pitIndex, isQuan: isQuan)
+        activeCaptureBursts.append(burst)
+        Task { [weak self] in
+            try? await self?.sleepSeconds(isQuan ? 1.35 : 0.85)
+            await MainActor.run {
+                self?.activeCaptureBursts.removeAll { $0.id == burst.id }
+            }
+        }
+    }
+
+    private func spawnBasketGainPopup(for player: Player, text: String, isQuan: Bool) {
+        let popup = BasketGainPopup(player: player, text: text, isQuan: isQuan)
+        basketGainPopups.append(popup)
+        Task { [weak self] in
+            try? await self?.sleepSeconds(1.25)
+            await MainActor.run {
+                self?.basketGainPopups.removeAll { $0.id == popup.id }
             }
         }
     }
@@ -750,7 +987,7 @@ final class GameViewModel: ObservableObject {
             style: style,
             anchorPitIndex: anchorPitIndex
         )
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.72)) {
             floatingCallout = callout
         }
 
@@ -759,7 +996,7 @@ final class GameViewModel: ObservableObject {
             if Task.isCancelled { return }
             await MainActor.run {
                 if self?.floatingCallout?.id == callout.id {
-                    withAnimation(.easeOut(duration: 0.25)) {
+                    withAnimation(.easeOut(duration: 0.28)) {
                         self?.floatingCallout = nil
                     }
                 }
@@ -771,13 +1008,18 @@ final class GameViewModel: ObservableObject {
         animationTask?.cancel()
         aiTask?.cancel()
         calloutTask?.cancel()
+        turnBannerTask?.cancel()
         isAnimating = false
         isAIThinking = false
         floatingHand = nil
         flyingStones.removeAll()
         activeRipples.removeAll()
+        activeCaptureBursts.removeAll()
+        basketGainPopups.removeAll()
         floatingCallout = nil
+        turnAnnouncement = nil
         activePitIndex = nil
+        impactPitIndex = nil
         highlightedEmptyPitIndex = nil
         highlightedCapturePitIndex = nil
     }

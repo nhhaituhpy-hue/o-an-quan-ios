@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Bảng tổng kết ván đấu dạng cuộn giấy sắc phong dân gian:
-/// Hiển thị chi tiết số Quan, số Dân, thanh toán nợ vay và tổng điểm ròng hai bên.
+/// - Hiển thị chi tiết số Quan, số Dân (đã gồm quân thu từ ruộng mỗi nhà), quyết toán nợ vay, tổng điểm ròng.
+/// - Hiển thị rõ luật vay quân khi chơi tiếp sang ván sau (bên dưới 25 điểm vay phần thiếu sang ván kế tiếp).
 struct GameOverOverlayView: View {
     @ObservedObject var viewModel: GameViewModel
     let onReturnHome: () -> Void
@@ -12,41 +13,54 @@ struct GameOverOverlayView: View {
     private var headlineText: String {
         if let winner = state.winner {
             if case .vsAI = viewModel.mode {
-                return winner == .bottom ? "CHIẾN THẮNG!" : "MÁY THẮNG RỒI!"
+                return winner == .bottom ? "CHIẾN THẮNG VÁN \(viewModel.roundNumber)!" : "MÁY THẮNG VÁN \(viewModel.roundNumber)!"
             }
             return "\(viewModel.playerName(for: winner).uppercased()) THẮNG!"
         }
-        return "HÒA NHAU!"
+        return "HÒA NHAU VÁN \(viewModel.roundNumber)!"
     }
 
     private var subtitleText: String {
         if let winner = state.winner {
             let diff = abs(state.netScore(for: .bottom, rules: rules) - state.netScore(for: .top, rules: rules))
-            return "\(viewModel.playerName(for: winner)) hơn \(diff) điểm sau \(state.turnCount) lượt đi"
+            return "Hết 2 Quan • Ruộng nhà ai nhà nấy thu • Hơn \(diff) điểm sau \(state.turnCount) lượt"
         }
-        return "Bất phân thắng bại sau \(state.turnCount) lượt đi"
+        return "Hết 2 Quan • Bất phân thắng bại sau \(state.turnCount) lượt"
+    }
+
+    private var nextRoundDebtNote: String {
+        let required = rules.initialDanPerPit * 5
+        let carry = state.nextRoundCarryOverDebt(rules: rules)
+        if carry.bottomDebt > 0 {
+            return "Sang Ván \(viewModel.roundNumber + 1): \(viewModel.playerName(for: .bottom)) thiếu \(carry.bottomDebt) dân để xếp đủ \(required) quân ruộng → vay đối thủ \(carry.bottomDebt) quân."
+        } else if carry.topDebt > 0 {
+            return "Sang Ván \(viewModel.roundNumber + 1): \(viewModel.playerName(for: .top)) thiếu \(carry.topDebt) dân để xếp đủ \(required) quân ruộng → vay đối thủ \(carry.topDebt) quân."
+        } else {
+            return "Sang Ván \(viewModel.roundNumber + 1): Cả hai bên đều đủ tối thiểu \(required) điểm xếp ruộng (không ai phải vay quân)."
+        }
     }
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.62)
+            Color.black.opacity(0.64)
                 .ignoresSafeArea()
 
-            VStack(spacing: 14) {
+            VStack(spacing: 12) {
                 // Tiêu đề sắc phong
                 VStack(spacing: 4) {
                     HStack(spacing: 8) {
                         Image(systemName: state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill")
                             .foregroundStyle(FolkTheme.lacquerRed)
                         Text(headlineText)
-                            .font(.system(size: 24, weight: .black, design: .serif))
+                            .font(.system(size: 22, weight: .black, design: .serif))
                             .foregroundStyle(FolkTheme.lacquerRed)
                         Image(systemName: state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill")
                             .foregroundStyle(FolkTheme.lacquerRed)
                     }
                     Text(subtitleText)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(FolkTheme.subtleInk)
+                        .multilineTextAlignment(.center)
                 }
 
                 // Bảng chi tiết điểm 2 bên
@@ -55,19 +69,41 @@ struct GameOverOverlayView: View {
                     scoreCard(for: .top)
                 }
 
-                // Nút hành động
-                HStack(spacing: 12) {
+                // Ghi chú luật vay quân khi tiếp tục ván sau
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                        .font(.system(size: 15))
+                        .foregroundStyle(FolkTheme.lacquerRed)
+                    Text(nextRoundDebtNote)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(FolkTheme.inkBrown)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(FolkTheme.warmGold.opacity(0.18))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(FolkTheme.warmGold.opacity(0.55), lineWidth: 1)
+                        )
+                )
+
+                // Nút hành động: Về Menu | Chơi mới từ đầu | Ván tiếp (Giữ nợ vay)
+                HStack(spacing: 10) {
                     Button {
                         SoundManager.shared.play(.uiTap, volume: 0.65)
                         onReturnHome()
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             Image(systemName: "house.fill")
-                            Text("Màn hình chính")
+                            Text("Menu")
                         }
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(FolkTheme.parchment)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                     }
                     .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
@@ -75,21 +111,35 @@ struct GameOverOverlayView: View {
                     Button {
                         viewModel.restartGame()
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             Image(systemName: "arrow.counterclockwise")
-                            Text("Chơi ván mới")
+                            Text("Chơi mới từ đầu")
                         }
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(FolkTheme.parchment)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 10)
+                    }
+                    .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
+
+                    Button {
+                        viewModel.startNextRoundWithBorrowing()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "play.fill")
+                            Text("Ván \(viewModel.roundNumber + 1) (Giữ nợ vay)")
+                        }
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(FolkTheme.brightGold)
-                        .padding(.horizontal, 22)
+                        .padding(.horizontal, 18)
                         .padding(.vertical, 10)
                     }
                     .buttonStyle(FolkActionButtonStyle(variant: .primaryRed))
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 20)
-            .frame(maxWidth: 540)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 18)
+            .frame(maxWidth: 590)
             .background(
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(FolkTheme.parchmentGradient)
@@ -104,7 +154,7 @@ struct GameOverOverlayView: View {
                     )
                     .shadow(color: Color.black.opacity(0.6), radius: 24, y: 12)
             )
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
         }
     }
 
@@ -115,6 +165,7 @@ struct GameOverOverlayView: View {
         let debtOut = state.debtOwed(by: player)
         let debtIn = state.debtOwed(by: player.opponent)
         let finalScore = state.netScore(for: player, rules: rules)
+        let roundsWon = (player == .bottom) ? viewModel.bottomRoundsWon : viewModel.topRoundsWon
 
         return VStack(spacing: 6) {
             HStack(spacing: 4) {
@@ -127,13 +178,18 @@ struct GameOverOverlayView: View {
                     .font(.system(size: 14, weight: .bold, design: .serif))
                     .foregroundStyle(FolkTheme.inkBrown)
                     .lineLimit(1)
+                if roundsWon > 0 {
+                    Text("(\(roundsWon) thắng)")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(FolkTheme.lacquerRed)
+                }
             }
 
             Divider().overlay(FolkTheme.warmGold.opacity(0.5))
 
             VStack(spacing: 3) {
                 detailRow("Quân Quan", "\(quanCount) × \(rules.quanValue)đ")
-                detailRow("Quân Dân", "\(danCount) điểm")
+                detailRow("Quân Dân & Thu ruộng", "\(danCount) điểm")
                 if debtOut > 0 {
                     detailRow("Trả nợ vay", "-\(debtOut) điểm", accent: FolkTheme.lacquerRed)
                 }
@@ -153,7 +209,7 @@ struct GameOverOverlayView: View {
                     .foregroundStyle(FolkTheme.subtleInk)
             }
         }
-        .padding(12)
+        .padding(11)
         .frame(maxWidth: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)

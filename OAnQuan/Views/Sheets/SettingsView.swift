@@ -42,14 +42,14 @@ struct SettingsView: View {
                         )
                     }
 
-                    Toggle("Kết thúc khi cả 2 ô Quan trống hẳn", isOn: $settings.rules.endWhenBothQuansEmpty)
+                    Toggle("Đợi 2 ô Quan trống sạch cả quân dân mới hết ván", isOn: $settings.rules.endWhenBothQuansEmpty)
                 } header: {
                     Text("Tùy chỉnh Luật Chơi")
                 } footer: {
                     if isInActiveGame {
                         Text("Thay đổi luật chơi sẽ áp dụng từ ván mới tiếp theo.")
                     } else {
-                        Text("Luật chuẩn: Quan = 10 điểm, được ăn Quan ngay khi gặp ô đệm trống, hết cả 2 ô Quan thì thu quân tàn cuộc.")
+                        Text("Mặc định (Tắt): Hết 2 quân Quan lớn là kết thúc ván ngay và ruộng nhà ai nhà nấy thu về. Bật lên nếu muốn chơi đến khi cả quân dân lẻ trong 2 ô Quan cũng trống sạch.")
                     }
                 }
 

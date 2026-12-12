@@ -152,7 +152,13 @@ struct GameEngine: Sendable {
             : nextState.areBothQuanPiecesCaptured
 
         if shouldEndByQuan {
-            finalizeEndgame(state: &nextState, rules: rules, steps: &steps, recordSteps: recordSteps)
+            finalizeEndgame(
+                state: &nextState,
+                rules: rules,
+                lastActingPlayer: player,
+                steps: &steps,
+                recordSteps: recordSteps
+            )
         } else {
             let nextPlayer = player.opponent
             nextState.currentTurn = nextPlayer
@@ -167,7 +173,13 @@ struct GameEngine: Sendable {
                 )
                 if !refilled {
                     // Trường hợp cực hiếm cả hai giỏ đều không còn quân dân để rải lại
-                    finalizeEndgame(state: &nextState, rules: rules, steps: &steps, recordSteps: recordSteps)
+                    finalizeEndgame(
+                        state: &nextState,
+                        rules: rules,
+                        lastActingPlayer: player,
+                        steps: &steps,
+                        recordSteps: recordSteps
+                    )
                 }
             }
         }
@@ -324,9 +336,11 @@ struct GameEngine: Sendable {
     private static func finalizeEndgame(
         state: inout BoardState,
         rules: GameRules,
+        lastActingPlayer: Player,
         steps: inout [MoveStep],
         recordSteps: Bool
     ) {
+        // Ruộng nhà ai nhà nấy thu về: hàng dưới (0...4) về .bottom, hàng trên (6...10) về .top
         var bottomRemaining = 0
         var bottomPitIndices: [Int] = []
         for idx in Player.bottom.danPitIndices {
@@ -346,6 +360,32 @@ struct GameEngine: Sendable {
                 topRemaining += count
                 topPitIndices.append(idx)
                 state.pits[idx].danCount = 0
+            }
+        }
+
+        // Nếu kết thúc ngay khi 2 quân Quan lớn đã ăn hết mà vẫn còn quân dân lẻ rơi trong ô Quan trước đó,
+        // gom nốt quân dân lẻ trong ô Quan chia đều (nếu số lẻ, viên dư thuộc người vừa kết thúc ván) để bảo toàn tổng quân.
+        var strayQuanDan = 0
+        var strayQuanPits: [Int] = []
+        for qIdx in [Pit.leftQuanIndex, Pit.rightQuanIndex] {
+            let stray = state.pits[qIdx].danCount
+            if stray > 0 {
+                strayQuanDan += stray
+                strayQuanPits.append(qIdx)
+                state.pits[qIdx].danCount = 0
+            }
+        }
+        if strayQuanDan > 0 {
+            let half = strayQuanDan / 2
+            let remainder = strayQuanDan % 2
+            bottomRemaining += half + (lastActingPlayer == .bottom ? remainder : 0)
+            topRemaining += half + (lastActingPlayer == .top ? remainder : 0)
+            for qIdx in strayQuanPits {
+                if lastActingPlayer == .bottom {
+                    bottomPitIndices.append(qIdx)
+                } else {
+                    topPitIndices.append(qIdx)
+                }
             }
         }
 

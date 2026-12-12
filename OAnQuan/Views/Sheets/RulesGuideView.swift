@@ -37,14 +37,14 @@ struct RulesGuideView: View {
             tip: "Mẹo hay: Để ý tạo các khoảng trống xen kẽ để mở chuỗi ăn kép và săn trọn ô Quan!"
         ),
         (
-            title: "4. Rải lại, Vay quân & Hết ván",
+            title: "4. Hết Quan thu ruộng & Vay quân sang ván sau",
             icon: "crown.fill",
             bullets: [
-                "Rải lại / Vay quân: Đến lượt mà cả 5 ô dân bên sân mình đều trống, bạn phải lấy 5 dân từ giỏ đặt mỗi ô 1 viên. Nếu không đủ, hệ thống tự động vay đối phương và sẽ trừ nợ khi tính điểm cuối ván.",
-                "Hết ván (Hết quan tàn dân): Khi cả 2 ô Quan đều đã bị ăn hết, ván chơi kết thúc.",
-                "Quân dân còn lại trên phần sân bên nào thuộc về bên đó. Người có tổng điểm ròng (đã quyết toán nợ vay) cao hơn sẽ chiến thắng!"
+                "Hết Quan kết thúc ván: Khi cả 2 quân Quan lớn đã bị ăn hết, ván chơi kết thúc ngay! Quân dân còn lại trên 5 ô ruộng nhà ai thì nhà nấy thu về giỏ (Hết quan, tàn dân, thu quân).",
+                "Rải lại & Vay quân trong ván: Đến lượt mà 5 ô ruộng nhà mình đều trống, phải lấy 5 dân từ giỏ đặt mỗi ô 1 viên. Nếu không đủ thì mượn đối thủ và cuối ván trừ nợ trả lại.",
+                "Vay quân khi chơi tiếp sang ván sau: Mỗi nhà cần 25 quân dân (5 ô × 5 viên) để bày ruộng cho ván mới. Nếu tổng điểm ván trước dưới 25, bạn sẽ vay phần thiếu (25 − điểm) của đối thủ sang ván sau và phải trả lại khi tính điểm cuối ván sau!"
             ],
-            tip: "Bạn có thể bật/tắt luật Cấm ăn Quan non (yêu cầu ô Quan có ít nhất 5 dân mới được ăn) trong Cài đặt."
+            tip: "Trong Cài đặt, bạn có thể đổi điểm Quan (10 hoặc 5), bật Cấm ăn Quan non, hoặc chọn đợi 2 ô Quan trống sạch cả quân dân."
         )
     ]
 

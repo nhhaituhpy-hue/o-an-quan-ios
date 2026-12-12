@@ -57,7 +57,7 @@ final class SettingsStore: ObservableObject {
         static let animationSpeed = "oanquan.animationSpeed"
         static let showMovePreview = "oanquan.showMovePreview"
         static let faceToFaceRotation = "oanquan.faceToFaceRotation"
-        static let rules = "oanquan.rules"
+        static let rules = "oanquan.rules.v2"
         static let selectedDifficulty = "oanquan.selectedDifficulty"
     }
 

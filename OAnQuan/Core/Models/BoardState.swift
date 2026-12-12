@@ -34,8 +34,13 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
     /// Người thắng cuộc (nil nếu đang chơi hoặc hòa).
     var winner: Player? = nil
 
-    /// Khởi tạo bàn cờ mới theo luật chơi.
-    static func initial(rules: GameRules = .standard, startingPlayer: Player = .bottom) -> BoardState {
+    /// Khởi tạo bàn cờ mới theo luật chơi (có thể mang theo khoản vay quân từ ván trước nếu chơi nhiều ván liên tiếp).
+    static func initial(
+        rules: GameRules = .standard,
+        startingPlayer: Player = .bottom,
+        carriedBottomDebt: Int = 0,
+        carriedTopDebt: Int = 0
+    ) -> BoardState {
         let pits = (0..<12).map { index in
             let isQuan = Pit.isQuanIndex(index)
             return Pit(
@@ -47,8 +52,23 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
         }
         return BoardState(
             pits: pits,
-            currentTurn: startingPlayer
+            currentTurn: startingPlayer,
+            bottomDebtToTop: max(0, carriedBottomDebt),
+            topDebtToBottom: max(0, carriedTopDebt)
         )
+    }
+
+    /// Tính khoản vay khi sang ván mới theo luật truyền thống:
+    /// Mỗi bên cần `5 × initialDanPerPit` (25 điểm) để xếp đủ 5 ô ruộng nhà mình.
+    /// Nếu ai kết thúc ván với tổng điểm ròng < 25, người đó thiếu bao nhiêu sẽ vay của đối thủ bấy nhiêu sang ván sau.
+    func nextRoundCarryOverDebt(rules: GameRules) -> (bottomDebt: Int, topDebt: Int) {
+        let requiredToSetup = rules.initialDanPerPit * 5
+        let bottomFinal = netScore(for: .bottom, rules: rules)
+        let topFinal = netScore(for: .top, rules: rules)
+
+        let bottomShortage = max(0, requiredToSetup - bottomFinal)
+        let topShortage = max(0, requiredToSetup - topFinal)
+        return (bottomShortage, topShortage)
     }
 
     // MARK: - Helpers cho từng người chơi

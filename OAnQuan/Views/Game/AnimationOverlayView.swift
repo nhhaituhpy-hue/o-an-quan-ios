@@ -1,42 +1,71 @@
 import SwiftUI
 
-/// Lớp phủ diễn hoạt toàn màn hình bàn chơi:
-/// - Bàn tay / nắm sỏi di chuyển theo từng bước rải quân (hiển thị số viên còn lại trên tay)
-/// - Đường bay vòng cung của từng viên sỏi khi rải, khi gom ăn về giỏ, hoặc khi rải lại
-/// - Vòng gợn sóng khi sỏi chạm mặt gỗ
-/// - Chữ thông báo nổi phong cách dân gian (Bốc tiếp!, ĂN +8!, ĂN QUAN!, ĂN KÉP x2!, Vay quân...)
+/// Lớp phủ diễn hoạt toàn bàn chơi:
+/// - Nắm tay bốc & thả từng viên sỏi mượt mà
+/// - Viên sỏi rơi xuống hốc gỗ kèm vòng gợn sóng & tia bụi vàng
+/// - Hiệu ứng gom ăn sỏi (vòng sáng quét + dòng sỏi bay thu về giỏ + điểm "+N" bật lên tại giỏ)
+/// - Hiệu ứng Ăn Quan hoành tráng (pháo sáng hoa sen vàng 16 tia + quân Quan phóng lớn bay về giỏ)
+/// - Dải ruy-băng nhắc lượt chơi mới rõ ràng
 struct AnimationOverlayView: View {
     @ObservedObject var viewModel: GameViewModel
 
     var body: some View {
         ZStack {
-            // 1. Vòng gợn sóng tại ô vừa có sỏi rơi / bị ăn
+            // 1. Vòng gợn sóng + tia bụi gỗ khi sỏi chạm xuống ô
             ForEach(viewModel.activeRipples) { ripple in
                 if let pt = viewModel.pitCenters[ripple.pitIndex] {
-                    RippleRingView(color: ripple.color)
+                    RippleRingView(color: ripple.color, withSparks: ripple.withSparks)
                         .position(pt)
                 }
             }
 
-            // 2. Các viên sỏi & quân Quan đang bay vòng cung
+            // 2. Hiệu ứng quét gom ăn / pháo hoa vàng Ăn Quan tại ô bị ăn
+            ForEach(viewModel.activeCaptureBursts) { burst in
+                if let pt = viewModel.pitCenters[burst.pitIndex] {
+                    if burst.isQuan {
+                        QuanCaptureBurstView()
+                            .position(pt)
+                    } else {
+                        CaptureSweepAuraView()
+                            .position(pt)
+                    }
+                }
+            }
+
+            // 3. Các viên sỏi & quân Quan đang bay (rơi xuống ô / gom ăn về giỏ / rải lại)
             ForEach(viewModel.flyingStones) { stone in
                 FlyingStoneParticleView(item: stone)
             }
 
-            // 3. Nắm tay mang sỏi di chuyển theo từng bước rải
+            // 4. Nắm tay mang sỏi lơ lửng theo từng nhịp rải
             if let hand = viewModel.floatingHand,
                let anchor = viewModel.pitCenters[hand.pitIndex] {
                 FloatingHandBadge(hand: hand)
-                    .position(x: anchor.x, y: anchor.y - 34)
-                    .transition(.scale(scale: 0.7).combined(with: .opacity))
+                    .position(x: anchor.x, y: anchor.y - 40)
+                    .transition(.scale(scale: 0.72).combined(with: .opacity))
             }
 
-            // 4. Thông báo nổi (Ăn quân / Ăn Quan / Bốc tiếp / Rải lại)
+            // 5. Điểm bay lên ngay tại giỏ người chơi khi sỏi thu về giỏ
+            ForEach(viewModel.basketGainPopups) { popup in
+                let anchor = popup.player == .bottom ? viewModel.bottomBasketCenter : viewModel.topBasketCenter
+                if anchor != .zero {
+                    BasketGainPopupView(popup: popup)
+                        .position(x: anchor.x, y: anchor.y)
+                }
+            }
+
+            // 6. Chữ thông báo nổi (Bốc tiếp!, ĂN SỎI!, ĂN QUAN!, ĂN KÉP!, Rải lại...)
             if let callout = viewModel.floatingCallout {
                 let targetPoint: CGPoint? = callout.anchorPitIndex.flatMap { viewModel.pitCenters[$0] }
                 CalloutBannerView(callout: callout)
                     .modifier(OptionalPositionModifier(point: targetPoint))
-                    .transition(.scale(scale: 0.78).combined(with: .opacity))
+                    .transition(.scale(scale: 0.74).combined(with: .opacity))
+            }
+
+            // 7. Nhắc nhở chuyển lượt (khi không có callout lớn đang che)
+            if let turn = viewModel.turnAnnouncement, viewModel.floatingCallout == nil {
+                TurnAnnouncementRibbon(announcement: turn)
+                    .transition(.scale(scale: 0.88).combined(with: .opacity))
             }
         }
         .allowsHitTesting(false)
@@ -48,14 +77,14 @@ private struct OptionalPositionModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         if let point {
-            content.position(x: point.x, y: max(54, point.y - 44))
+            content.position(x: point.x, y: max(58, point.y - 48))
         } else {
             content
         }
     }
 }
 
-/// Nắm sỏi đang lơ lửng trên ô khi rải từng viên.
+/// Nắm tay mang sỏi di chuyển phía trên từng ô.
 private struct FloatingHandBadge: View {
     let hand: FloatingHandState
 
@@ -71,18 +100,18 @@ private struct FloatingHandBadge: View {
                             endRadius: 20
                         )
                     )
-                    .frame(width: 28, height: 28)
+                    .frame(width: 30, height: 30)
                 Image(systemName: hand.isPickingUp ? "hand.raised.fill" : "hand.point.down.fill")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(FolkTheme.inkBrown)
             }
 
             if hand.stonesRemaining > 0 {
                 Text("\(hand.stonesRemaining)")
-                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .font(.system(size: 15, weight: .black, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(FolkTheme.parchment)
-                    .padding(.trailing, 6)
+                    .padding(.trailing, 7)
             }
         }
         .padding(.leading, 3)
@@ -90,17 +119,18 @@ private struct FloatingHandBadge: View {
         .padding(.trailing, hand.stonesRemaining > 0 ? 4 : 3)
         .background(
             Capsule()
-                .fill(FolkTheme.darkWood.opacity(0.92))
+                .fill(FolkTheme.darkWood.opacity(0.94))
         )
         .overlay(
             Capsule()
-                .strokeBorder(FolkTheme.brightGold, lineWidth: 1.6)
+                .strokeBorder(FolkTheme.brightGold, lineWidth: 1.8)
         )
-        .shadow(color: Color.black.opacity(0.5), radius: 6, y: 4)
+        .shadow(color: FolkTheme.brightGold.opacity(0.35), radius: 8, y: 2)
+        .shadow(color: Color.black.opacity(0.55), radius: 6, y: 4)
     }
 }
 
-/// Một viên sỏi / quân Quan bay theo đường cong parabol từ điểm A tới điểm B.
+/// Viên sỏi hoặc quân Quan bay theo quỹ đạo mượt mà tùy theo từng loại hiệu ứng.
 private struct FlyingStoneParticleView: View {
     let item: FlyingStoneItem
     @State private var progress: CGFloat = 0
@@ -110,14 +140,55 @@ private struct FlyingStoneParticleView: View {
         let t = progress
         let x = item.fromPoint.x + (item.toPoint.x - item.fromPoint.x) * t
         let linearY = item.fromPoint.y + (item.toPoint.y - item.fromPoint.y) * t
-        let arcOffset = -4 * item.arcHeight * t * (1 - t)
-        let scale = 1.0 + 0.25 * sin(t * .pi)
+        let arcOffset: CGFloat = {
+            switch item.style {
+            case .handDrop:
+                // Rơi nhanh dần theo trọng lực từ tay xuống tâm ô
+                return -4 * item.arcHeight * t * (1 - t)
+            case .captureSweep, .quanSweep, .refillScatter:
+                return -4 * item.arcHeight * t * (1 - t)
+            }
+        }()
 
-        Group {
+        let scale: CGFloat = {
+            switch item.style {
+            case .handDrop:
+                // Nhỏ dần nhẹ từ trên cao hạ xuống mặt hốc gỗ
+                return 1.28 - 0.28 * t
+            case .captureSweep:
+                return 1.0 + 0.35 * sin(t * .pi)
+            case .quanSweep:
+                // Quân Quan phóng to uy nghi giữa không trung rồi hạ vào giỏ!
+                return 1.15 + 0.65 * sin(t * .pi)
+            case .refillScatter:
+                return 0.95 + 0.28 * sin(t * .pi)
+            }
+        }()
+
+        ZStack {
+            // Đuôi ánh sáng vàng khi gom ăn / ăn Quan
+            if item.style == .quanSweep {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [FolkTheme.brightGold.opacity(0.75), FolkTheme.emberRed.opacity(0.28), Color.clear],
+                            center: .center,
+                            startRadius: 4,
+                            endRadius: 34
+                        )
+                    )
+                    .frame(width: 68, height: 68)
+            } else if item.style == .captureSweep {
+                Circle()
+                    .fill(FolkTheme.brightGold.opacity(0.38))
+                    .frame(width: 24, height: 24)
+                    .blur(radius: 3)
+            }
+
             if item.isQuan {
-                QuanStoneView(size: 32, isGlowing: true)
+                QuanStoneView(size: 36, isGlowing: true)
             } else {
-                DanPebbleView(seed: item.colorSeed, size: 15)
+                DanPebbleView(seed: item.colorSeed, size: item.style == .handDrop ? 16 : 15)
             }
         }
         .scaleEffect(scale)
@@ -126,7 +197,10 @@ private struct FlyingStoneParticleView: View {
         .onAppear {
             DispatchQueue.main.asyncAfter(deadline: .now() + item.delay) {
                 isVisible = true
-                withAnimation(.easeInOut(duration: item.duration)) {
+                let anim: Animation = (item.style == .handDrop)
+                    ? .easeIn(duration: item.duration)
+                    : .easeInOut(duration: item.duration)
+                withAnimation(anim) {
                     progress = 1.0
                 }
             }
@@ -134,21 +208,201 @@ private struct FlyingStoneParticleView: View {
     }
 }
 
-/// Vòng gợn sóng lan tỏa khi sỏi thả xuống hốc gỗ.
+/// Vòng gợn sóng + 6 tia bụi vàng bật ra khi viên sỏi rơi chạm đáy hốc gỗ.
 private struct RippleRingView: View {
     let color: Color
+    let withSparks: Bool
     @State private var expanded = false
 
     var body: some View {
-        Circle()
-            .stroke(color, lineWidth: expanded ? 0.5 : 2.8)
-            .frame(width: expanded ? 66 : 16, height: expanded ? 66 : 16)
-            .opacity(expanded ? 0 : 0.9)
-            .onAppear {
-                withAnimation(.easeOut(duration: 0.45)) {
-                    expanded = true
+        ZStack {
+            Circle()
+                .stroke(color, lineWidth: expanded ? 0.5 : 3.0)
+                .frame(width: expanded ? 72 : 16, height: expanded ? 72 : 16)
+                .opacity(expanded ? 0 : 0.92)
+
+            if withSparks {
+                ForEach(0..<6, id: \.self) { i in
+                    let angle = Double(i) * (.pi / 3.0) + 0.25
+                    Circle()
+                        .fill(FolkTheme.brightGold)
+                        .frame(width: expanded ? 2 : 5, height: expanded ? 2 : 5)
+                        .offset(
+                            x: expanded ? CGFloat(cos(angle)) * 34 : 0,
+                            y: expanded ? CGFloat(sin(angle)) * 34 : 0
+                        )
+                        .opacity(expanded ? 0 : 0.95)
                 }
             }
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.52)) {
+                expanded = true
+            }
+        }
+    }
+}
+
+/// Vòng sáng quét gom sỏi khi ăn một ô dân.
+private struct CaptureSweepAuraView: View {
+    @State private var animate = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [FolkTheme.brightGold.opacity(0.55), FolkTheme.warmGold.opacity(0.12), Color.clear],
+                        center: .center,
+                        startRadius: 6,
+                        endRadius: 48
+                    )
+                )
+                .frame(width: animate ? 104 : 36, height: animate ? 104 : 36)
+                .opacity(animate ? 0 : 1)
+
+            Circle()
+                .strokeBorder(FolkTheme.brightGold, lineWidth: animate ? 1 : 3.5)
+                .frame(width: animate ? 96 : 24, height: animate ? 96 : 24)
+                .opacity(animate ? 0 : 0.95)
+
+            ForEach(0..<8, id: \.self) { i in
+                let angle = Double(i) * (.pi / 4.0)
+                Image(systemName: "sparkle")
+                    .font(.system(size: animate ? 8 : 13, weight: .bold))
+                    .foregroundStyle(FolkTheme.brightGold)
+                    .offset(
+                        x: animate ? CGFloat(cos(angle)) * 46 : CGFloat(cos(angle)) * 10,
+                        y: animate ? CGFloat(sin(angle)) * 46 : CGFloat(sin(angle)) * 10
+                    )
+                    .opacity(animate ? 0 : 1)
+            }
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.72)) {
+                animate = true
+            }
+        }
+    }
+}
+
+/// Hiệu ứng pháo sáng lễ hội hoành tráng khi ĂN QUAN (2 vòng sóng xung kích + 16 tia sáng hổ phách & vàng đồng).
+private struct QuanCaptureBurstView: View {
+    @State private var animate = false
+
+    var body: some View {
+        ZStack {
+            // Hào quang trung tâm bừng sáng
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            Color.white.opacity(0.9),
+                            FolkTheme.brightGold.opacity(0.75),
+                            FolkTheme.emberRed.opacity(0.4),
+                            Color.clear
+                        ],
+                        center: .center,
+                        startRadius: 6,
+                        endRadius: 90
+                    )
+                )
+                .frame(width: animate ? 190 : 32, height: animate ? 190 : 32)
+                .opacity(animate ? 0 : 1)
+
+            // Vòng sóng vàng ngoài
+            Circle()
+                .strokeBorder(FolkTheme.brightGold, lineWidth: animate ? 1 : 5)
+                .frame(width: animate ? 175 : 28, height: animate ? 175 : 28)
+                .opacity(animate ? 0 : 0.98)
+
+            // Vòng sóng đỏ son trong
+            Circle()
+                .strokeBorder(FolkTheme.emberRed, lineWidth: animate ? 0.5 : 3.5)
+                .frame(width: animate ? 130 : 20, height: animate ? 130 : 20)
+                .opacity(animate ? 0 : 0.9)
+
+            // 16 tia sáng & sao vàng bắn tỏa ra xung quanh
+            ForEach(0..<16, id: \.self) { i in
+                let angle = Double(i) * (.pi / 8.0)
+                let dist: CGFloat = (i % 2 == 0) ? 86 : 62
+                Image(systemName: i % 2 == 0 ? "sparkle" : "star.fill")
+                    .font(.system(size: i % 2 == 0 ? 15 : 10, weight: .bold))
+                    .foregroundStyle(i % 3 == 0 ? Color.white : FolkTheme.brightGold)
+                    .rotationEffect(.degrees(animate ? 90 : 0))
+                    .offset(
+                        x: animate ? CGFloat(cos(angle)) * dist : CGFloat(cos(angle)) * 8,
+                        y: animate ? CGFloat(sin(angle)) * dist : CGFloat(sin(angle)) * 8
+                    )
+                    .opacity(animate ? 0 : 1)
+            }
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: 1.18)) {
+                animate = true
+            }
+        }
+    }
+}
+
+/// Chữ cộng điểm bật bay lên ngay tại giỏ khi sỏi ăn vừa chạm giỏ.
+private struct BasketGainPopupView: View {
+    let popup: BasketGainPopup
+    @State private var floatUp = false
+
+    var body: some View {
+        Text(popup.text)
+            .font(.system(size: popup.isQuan ? 18 : 15, weight: .black, design: .rounded))
+            .foregroundStyle(popup.isQuan ? FolkTheme.brightGold : Color(red: 1.0, green: 0.95, blue: 0.65))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(
+                Capsule()
+                    .fill(popup.isQuan ? FolkTheme.lacquerRed : FolkTheme.darkWood.opacity(0.92))
+                    .overlay(Capsule().strokeBorder(FolkTheme.brightGold, lineWidth: 1.4))
+            )
+            .shadow(color: Color.black.opacity(0.55), radius: 6, y: 3)
+            .offset(y: floatUp ? (popup.player == .bottom ? -36 : 36) : 0)
+            .scaleEffect(floatUp ? 1.08 : 0.75)
+            .opacity(floatUp ? 0 : 1)
+            .onAppear {
+                withAnimation(.easeOut(duration: 1.15)) {
+                    floatUp = true
+                }
+            }
+    }
+}
+
+/// Dải thông báo ngắn khi chuyển lượt, kèm mũi tên chỉ rõ về phía người chơi 1 hoặc người chơi 2.
+private struct TurnAnnouncementRibbon: View {
+    let announcement: TurnAnnouncement
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: announcement.player == .bottom ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(FolkTheme.brightGold)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(announcement.title)
+                    .font(.system(size: 15, weight: .black, design: .serif))
+                    .foregroundStyle(FolkTheme.brightGold)
+                Text(announcement.subtitle)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(FolkTheme.parchment.opacity(0.9))
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 9)
+        .background(
+            Capsule()
+                .fill(FolkTheme.darkWood.opacity(0.92))
+                .overlay(
+                    Capsule()
+                        .strokeBorder(FolkTheme.goldBorderGradient, lineWidth: 1.8)
+                )
+        )
+        .shadow(color: Color.black.opacity(0.55), radius: 12, y: 5)
     }
 }
 
@@ -157,27 +411,39 @@ private struct CalloutBannerView: View {
     let callout: FloatingCallout
 
     var body: some View {
-        VStack(spacing: 2) {
-            Text(callout.title)
-                .font(.system(size: isBig ? 17 : 14, weight: .black, design: .serif))
-                .foregroundStyle(titleColor)
+        VStack(spacing: 3) {
+            HStack(spacing: 6) {
+                if callout.style == .quanCapture {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(FolkTheme.brightGold)
+                }
+                Text(callout.title)
+                    .font(.system(size: isBig ? 20 : 15, weight: .black, design: .serif))
+                    .foregroundStyle(titleColor)
+                if callout.style == .quanCapture {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(FolkTheme.brightGold)
+                }
+            }
             if let subtitle = callout.subtitle {
                 Text(subtitle)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(FolkTheme.parchment.opacity(0.92))
+                    .font(.system(size: isBig ? 12 : 11, weight: .semibold))
+                    .foregroundStyle(FolkTheme.parchment.opacity(0.94))
             }
         }
-        .padding(.horizontal, isBig ? 18 : 13)
-        .padding(.vertical, isBig ? 9 : 6)
+        .padding(.horizontal, isBig ? 22 : 14)
+        .padding(.vertical, isBig ? 11 : 7)
         .background(
             Capsule()
                 .fill(backgroundGradient)
         )
         .overlay(
             Capsule()
-                .strokeBorder(borderColor, lineWidth: isBig ? 2.0 : 1.4)
+                .strokeBorder(borderColor, lineWidth: isBig ? 2.4 : 1.5)
         )
-        .shadow(color: Color.black.opacity(0.55), radius: 10, y: 5)
+        .shadow(color: callout.style == .quanCapture ? FolkTheme.brightGold.opacity(0.45) : Color.black.opacity(0.55), radius: isBig ? 16 : 10, y: 5)
     }
 
     private var isBig: Bool {

@@ -1,5 +1,6 @@
 # Xcode & macOS
 .DS_Store
+dist/
 *.xcuserdatad
 xcuserdata/
 *.xcscmblueprint

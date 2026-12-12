@@ -8,6 +8,7 @@ struct DanPitView: View {
     let isOwnedByActiveHuman: Bool
     let isSelected: Bool
     let isActiveStep: Bool
+    let isImpactStep: Bool
     let isEmptyHighlight: Bool
     let isCaptureHighlight: Bool
     let isPreviewStep: Bool
@@ -17,6 +18,7 @@ struct DanPitView: View {
     let onHoverSwipeDirection: (MoveDirection?) -> Void
 
     @State private var dragOffsetX: CGFloat = 0
+    @State private var playablePulse: Bool = false
 
     private var playerOwner: Player {
         pit.owner ?? .bottom
@@ -119,13 +121,14 @@ struct DanPitView: View {
                     }
                 }
 
-                // Chấm sáng gợi ý ô đi được của người chơi hiện tại
+                // Chấm sáng nhấp nháy nhẹ gợi ý hàng ô đi được của người chơi đang tới lượt
                 if isOwnedByActiveHuman && pit.danCount > 0 && !isSelected {
                     VStack {
                         HStack {
                             Circle()
-                                .fill(FolkTheme.brightGold.opacity(0.75))
-                                .frame(width: 5, height: 5)
+                                .fill(FolkTheme.brightGold.opacity(playablePulse ? 0.95 : 0.35))
+                                .frame(width: playablePulse ? 6.5 : 4.5, height: playablePulse ? 6.5 : 4.5)
+                                .shadow(color: FolkTheme.brightGold.opacity(playablePulse ? 0.8 : 0.1), radius: 4)
                                 .padding(6)
                             Spacer()
                         }
@@ -144,11 +147,32 @@ struct DanPitView: View {
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
             }
+            .scaleEffect(isImpactStep ? 1.06 : 1.0)
+            .animation(.spring(response: 0.18, dampingFraction: 0.55), value: isImpactStep)
             .contentShape(Rectangle())
             .onTapGesture {
                 onTap()
             }
             .gesture(swipeGesture)
+            .onAppear {
+                if isOwnedByActiveHuman && pit.danCount > 0 {
+                    withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
+                        playablePulse = true
+                    }
+                }
+            }
+            .onChange(of: isOwnedByActiveHuman) { active in
+                if active && pit.danCount > 0 {
+                    playablePulse = false
+                    withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
+                        playablePulse = true
+                    }
+                } else {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        playablePulse = false
+                    }
+                }
+            }
             .reportBoardAnchor(.pit(pit.index))
         }
     }
@@ -259,6 +283,7 @@ struct QuanPitView: View {
     let pit: Pit
     let isLeftSide: Bool
     let isActiveStep: Bool
+    let isImpactStep: Bool
     let isEmptyHighlight: Bool
     let isCaptureHighlight: Bool
     let isPreviewStep: Bool
@@ -379,6 +404,8 @@ struct QuanPitView: View {
                     .offset(x: isLeftSide ? 4 : -4)
                 }
             }
+            .scaleEffect(isImpactStep ? 1.05 : 1.0)
+            .animation(.spring(response: 0.18, dampingFraction: 0.55), value: isImpactStep)
             .reportBoardAnchor(.pit(pit.index))
         }
     }

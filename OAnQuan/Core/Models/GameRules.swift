@@ -15,15 +15,16 @@ struct GameRules: Codable, Equatable, Hashable, Sendable {
     /// Số quân dân tối thiểu trong ô Quan để được ăn khi bật `forbidEarlyQuanCapture`.
     var minDanToCaptureQuan: Int = 5
 
-    /// Tự động gom tàn cuộc khi hai ô Quan đều đã trống (hết quan, tàn dân, thu quân).
-    var endWhenBothQuansEmpty: Bool = true
+    /// Kết thúc ngay khi cả 2 quân Quan lớn đã bị ăn (mặc định: false -> hết 2 viên Quan là thu ruộng kết thúc ván ngay).
+    /// Nếu bật `true`, ván chỉ kết thúc khi cả 2 ô Quan trống hẳn (không còn cả quân dân rơi vào).
+    var endWhenBothQuansEmpty: Bool = false
 
     static let standard = GameRules(
         quanValue: 10,
         initialDanPerPit: 5,
         forbidEarlyQuanCapture: false,
         minDanToCaptureQuan: 5,
-        endWhenBothQuansEmpty: true
+        endWhenBothQuansEmpty: false
     )
 
     static let strictFolk = GameRules(
@@ -39,7 +40,7 @@ struct GameRules: Codable, Equatable, Hashable, Sendable {
         initialDanPerPit: 5,
         forbidEarlyQuanCapture: false,
         minDanToCaptureQuan: 5,
-        endWhenBothQuansEmpty: true
+        endWhenBothQuansEmpty: false
     )
 }
 
@@ -61,18 +62,18 @@ enum AnimationSpeed: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var badgeText: String {
         switch self {
-        case .slow: return "0.7x"
+        case .slow: return "0.65x"
         case .normal: return "1x"
-        case .fast: return "1.7x"
+        case .fast: return "1.6x"
         }
     }
 
     /// Hệ số nhân thời lượng (nhỏ hơn = nhanh hơn).
     var durationMultiplier: Double {
         switch self {
-        case .slow: return 1.4
+        case .slow: return 1.48
         case .normal: return 1.0
-        case .fast: return 0.58
+        case .fast: return 0.62
         }
     }
 
