@@ -287,4 +287,40 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(settlement.topOwnedCount, 0)
         XCTAssertNotNil(settlement.bankruptcyReason)
     }
+
+    func testReturnBoughtPitsBeforeSellingOwnPits_AnVsBaHaiScenario() {
+        // Tái hiện chính xác tình huống Ván 3 (An vs Ba Hải):
+        // - An (.bottom) đang có 7 ô ruộng (5 ô gốc + 2 ô 6, 7 mua của Ba Hải). Ngưỡng giữ 7 ô = 7*5 + 10 = 45đ.
+        // - Ba Hải (.top) đang còn 3 ô ruộng. Ngưỡng = 3*5 + 10 = 25đ.
+        // - Ván 3: An được 12đ, Ba Hải thắng đậm 58đ (2 Quan + 38 dân).
+        // - An hụt 45 - 12 = 33 dân = 6 ô (30 dân) + nợ lẻ 3 dân.
+        // - Vì An đang có 7 ô: An trả lại 2 ô đã mua cho Ba Hải + bán thêm 4 ô gốc của An -> An VẪN CÒN 1 Ô (chưa thua chung cuộc)!
+        let rules = GameRules.standard
+        var owners: [Int: Player] = [:]
+        for i in 0...4 { owners[i] = .bottom }
+        for i in 6...10 { owners[i] = .top }
+        owners[6] = .bottom
+        owners[7] = .bottom
+
+        var state = BoardState.initial(rules: rules, pitOwners: owners)
+        state.bottomCapturedQuan = 0
+        state.bottomCapturedDan = 12 // An: 12 điểm
+        state.topCapturedQuan = 2
+        state.topCapturedDan = 38    // Ba Hải: 58 điểm
+        state.isGameOver = true
+        state.winner = .top
+
+        let settlement = state.computeNextRoundSettlement(rules: rules)
+        XCTAssertFalse(settlement.isMatchOver, "An vẫn còn 1 ô ruộng nên chưa được kết luận thua chung cuộc!")
+        XCTAssertNil(settlement.matchWinner)
+        XCTAssertEqual(settlement.returnedPitsCount, 2, "Phải ưu tiên trả lại 2 ô đã mua của Ba Hải trước")
+        XCTAssertEqual(settlement.newlySoldPitsCount, 4, "Sau đó mới bán thêm 4 ô gốc của An")
+        XCTAssertEqual(settlement.bottomOwnedCount, 1)
+        XCTAssertEqual(settlement.topOwnedCount, 9)
+        XCTAssertEqual(settlement.carriedBottomDebt, 3)
+        XCTAssertEqual(settlement.carriedTopDebt, 0)
+        // Kiểm tra 2 ô 6, 7 của Ba Hải thực sự đã được trả về cho .top
+        XCTAssertEqual(settlement.nextPitOwners[6], .top)
+        XCTAssertEqual(settlement.nextPitOwners[7], .top)
+    }
 }

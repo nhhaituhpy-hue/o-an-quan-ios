@@ -48,21 +48,25 @@ struct GameOverOverlayView: View {
         let bName = viewModel.playerName(for: .bottom)
         let tName = viewModel.playerName(for: .top)
         let delta = settlement.netPitsTransferredToBottom
-        let prevBottomOwned = state.ownedPitCount(for: .bottom)
+        let returned = settlement.returnedPitsCount
+        let sold = settlement.newlySoldPitsCount
 
         var parts: [String] = []
         if delta > 0 {
-            if prevBottomOwned < 5 && settlement.bottomOwnedCount <= 5 {
-                parts.append("\(bName) chuộc lại \(delta) ô ruộng")
+            if returned > 0 && sold > 0 {
+                parts.append("\(tName) trả lại \(returned) ô và bán thêm \(sold) ô cho \(bName)")
+            } else if returned > 0 {
+                parts.append("\(tName) trả lại \(returned) ô ruộng cho \(bName)")
             } else {
-                parts.append("\(tName) cầm/bán \(delta) ô ruộng cho \(bName)")
+                parts.append("\(tName) cầm/bán \(sold) ô ruộng cho \(bName)")
             }
         } else if delta < 0 {
-            let count = abs(delta)
-            if prevBottomOwned > 5 && settlement.topOwnedCount <= 5 {
-                parts.append("\(tName) chuộc lại \(count) ô ruộng")
+            if returned > 0 && sold > 0 {
+                parts.append("\(bName) trả lại \(returned) ô và bán thêm \(sold) ô cho \(tName)")
+            } else if returned > 0 {
+                parts.append("\(bName) trả lại \(returned) ô ruộng cho \(tName)")
             } else {
-                parts.append("\(bName) cầm/bán \(count) ô ruộng cho \(tName)")
+                parts.append("\(bName) cầm/bán \(sold) ô ruộng cho \(tName)")
             }
         } else {
             parts.append("Giữ nguyên số ô ruộng hiện tại")

@@ -12,11 +12,15 @@ struct RoundLandSettlement: Equatable, Sendable {
     /// Số ô ruộng vừa đổi chủ trong lần quyết toán này (dương = bottom nhận thêm từ top; âm = top nhận thêm từ bottom).
     let netPitsTransferredToBottom: Int
 
+    /// Tách bạch rõ trong số ô vừa chuyển: bao nhiêu ô là TRẢ LẠI ruộng cũ cho chủ gốc, và bao nhiêu ô là BÁN MỚI từ ruộng gốc.
+    let returnedPitsCount: Int
+    let newlySoldPitsCount: Int
+
     /// Số dân nợ lẻ (< 5) mang sang ván sau sau khi đã quy đổi bội số 5 dân thành ô ruộng.
     let carriedBottomDebt: Int
     let carriedTopDebt: Int
 
-    /// Nếu một bên mất sạch cả 5 ô ruộng (còn 0 ô) hoặc nợ/thiếu từ 25 dân trở lên → Thắng/Thua chung cuộc!
+    /// Chỉ thắng/thua chung cuộc khi một bên thực sự mất sạch toàn bộ ô ruộng (còn 0/10 ô)!
     let matchWinner: Player?
 
     /// Lý do thắng chung cuộc (nếu có).
@@ -193,15 +197,15 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
 
     /// Tính toán quyết toán ruộng & nợ khi kết thúc ván theo luật "Hết quan, tàn dân, thu quân, bán ruộng":
     /// - Tổng điểm toàn bàn = `50 + 2 × quanValue` (70 điểm với Quan = 10đ).
-    /// - Mức điểm giữ nguyên ruộng của mỗi bên = `số ô đang sở hữu × 5 + quanValue`
-    ///   (lúc 5–5 là 35đ mỗi bên; khi 6–4 là 40đ và 30đ → tổng 2 ngưỡng luôn bằng đúng 70đ!).
-    /// - Bên có điểm thấp hơn ngưỡng giữ ruộng sẽ thiếu `S = ngưỡng - điểm`:
-    ///   + Cứ mỗi **5 dân thiếu** phải **bán/cầm 1 ô ruộng** cho đối phương; phần lẻ (< 5 dân) ghi nợ sang ván sau.
-    ///   + Khi bên từng bị cầm ruộng thắng vượt ngưỡng của mình (tức đối thủ hụt ngưỡng ≥ 5 điểm), họ tự động **chuộc lại từng ô ruộng**!
-    ///   + Nếu mất sạch toàn bộ số ô ruộng đang có (còn 0 ô) hoặc hụt/nợ ≥ 25 dân → **Thua chung cuộc!**
+    /// - Mức điểm giữ nguyên toàn bộ số ô ruộng đang có của mỗi bên = `số ô đang sở hữu × 5 + quanValue`
+    ///   (5–5 → 35đ/nhà; 7–3 → 45đ và 25đ; tổng 2 ngưỡng luôn bằng đúng 70đ).
+    /// - Bên có điểm thấp hơn ngưỡng giữ ruộng sẽ hụt `S = ngưỡng - điểm`:
+    ///   + Cứ mỗi **5 dân hụt** chuyển **1 ô ruộng** sang đối phương: **ưu tiên trả lại các ô đã mua của đối phương trước**,
+    ///     sau khi trả hết mới bán tiếp sang các ô ruộng gốc của mình! Phần lẻ (`S % 5`) ghi nợ sang ván sau.
+    ///   + **Chỉ thua chung cuộc khi mất sạch toàn bộ số ô ruộng đang nắm giữ (còn 0/10 ô, tức `S ≥ số ô đang có × 5`)!**
+    ///     (Ví dụ: đang giữ 7 ô mà thua đậm hụt 33 dân → trả lại 2 ô + bán thêm 4 ô → vẫn còn 1 ô & nợ lẻ 3 dân, chưa thua chung cuộc!)
     func computeNextRoundSettlement(rules: GameRules) -> RoundLandSettlement {
         let pitCost = max(1, rules.initialDanPerPit) // 5 dân / ô ruộng
-        let bankruptcyDebtThreshold = pitCost * 5    // 25 dân (mất trắng 5 ô)
 
         let bottomOwned = ownedPitCount(for: .bottom)
         let topOwned = ownedPitCount(for: .top)
@@ -209,7 +213,7 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
         let bottomFinal = netScore(for: .bottom, rules: rules)
         let topFinal = netScore(for: .top, rules: rules)
 
-        // Ngưỡng hòa vốn bày lại bàn mới (tính cả 1 quân Quan mỗi đầu + 5 dân cho mỗi ô ruộng sở hữu)
+        // Ngưỡng hòa vốn bày lại bàn mới (1 quân Quan + 5 dân cho mỗi ô ruộng hiện đang sở hữu)
         let bottomBaseline = bottomOwned * pitCost + rules.quanValue
         let topBaseline = topOwned * pitCost + rules.quanValue
 
@@ -219,62 +223,58 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
         var carriedBottomDebt = 0
         var carriedTopDebt = 0
         var netTransferredToBottom = 0
+        var returnedCount = 0
+        var newlySoldCount = 0
         var matchWinner: Player? = nil
         var bankruptcyReason: String? = nil
 
         if bottomFinal < bottomBaseline {
             let shortage = bottomBaseline - bottomFinal
             let maxLosingCost = bottomOwned * pitCost
-            if shortage >= maxLosingCost || shortage >= bankruptcyDebtThreshold {
-                for idx in ownedDanPitIndices(for: .bottom) {
-                    owners[idx] = .top
-                }
-                netTransferredToBottom = -bottomOwned
+            if shortage >= maxLosingCost {
+                // Bottom mất sạch toàn bộ số ô ruộng đang có (0/10 ô) -> Top thắng chung cuộc!
+                let transfer = transferPits(from: .bottom, to: .top, count: bottomOwned, owners: &owners)
+                returnedCount = transfer.returned
+                newlySoldCount = transfer.newlySold
+                netTransferredToBottom = -transfer.total
                 newBottomOwned = 0
                 newTopOwned = 10
                 matchWinner = .top
-                bankruptcyReason = shortage >= bankruptcyDebtThreshold
-                    ? "Thiếu/nợ \(shortage) dân (≥ \(bankruptcyDebtThreshold) dân) — Phá sản mất hết ruộng!"
-                    : "Mất sạch toàn bộ số ô ruộng còn lại!"
+                bankruptcyReason = "Hụt \(shortage) dân — Mất sạch toàn bộ \(bottomOwned) ô ruộng còn lại!"
             } else {
-                let pitsToSell = min(bottomOwned, shortage / pitCost)
+                let pitsToTransfer = min(bottomOwned, shortage / pitCost)
                 let remainderDebt = shortage % pitCost
-                let transferred = transferPits(from: .bottom, to: .top, count: pitsToSell, owners: &owners)
-                netTransferredToBottom = -transferred
-                newBottomOwned = bottomOwned - transferred
-                newTopOwned = topOwned + transferred
+                let transfer = transferPits(from: .bottom, to: .top, count: pitsToTransfer, owners: &owners)
+                returnedCount = transfer.returned
+                newlySoldCount = transfer.newlySold
+                netTransferredToBottom = -transfer.total
+                newBottomOwned = bottomOwned - transfer.total
+                newTopOwned = topOwned + transfer.total
                 carriedBottomDebt = remainderDebt
-                if newBottomOwned == 0 {
-                    matchWinner = .top
-                    bankruptcyReason = "Mất hết cả 5 ô ruộng!"
-                }
             }
         } else if topFinal < topBaseline {
             let shortage = topBaseline - topFinal
             let maxLosingCost = topOwned * pitCost
-            if shortage >= maxLosingCost || shortage >= bankruptcyDebtThreshold {
-                for idx in ownedDanPitIndices(for: .top) {
-                    owners[idx] = .bottom
-                }
-                netTransferredToBottom = topOwned
+            if shortage >= maxLosingCost {
+                // Top mất sạch toàn bộ số ô ruộng đang có (0/10 ô) -> Bottom thắng chung cuộc!
+                let transfer = transferPits(from: .top, to: .bottom, count: topOwned, owners: &owners)
+                returnedCount = transfer.returned
+                newlySoldCount = transfer.newlySold
+                netTransferredToBottom = transfer.total
                 newTopOwned = 0
                 newBottomOwned = 10
                 matchWinner = .bottom
-                bankruptcyReason = shortage >= bankruptcyDebtThreshold
-                    ? "Đối thủ thiếu/nợ \(shortage) dân (≥ \(bankruptcyDebtThreshold) dân) — Thu trọn 10 ô ruộng!"
-                    : "Đối thủ mất sạch toàn bộ số ô ruộng còn lại!"
+                bankruptcyReason = "Đối thủ hụt \(shortage) dân — Thu trọn toàn bộ \(topOwned) ô ruộng còn lại!"
             } else {
-                let pitsToSell = min(topOwned, shortage / pitCost)
+                let pitsToTransfer = min(topOwned, shortage / pitCost)
                 let remainderDebt = shortage % pitCost
-                let transferred = transferPits(from: .top, to: .bottom, count: pitsToSell, owners: &owners)
-                netTransferredToBottom = transferred
-                newTopOwned = topOwned - transferred
-                newBottomOwned = bottomOwned + transferred
+                let transfer = transferPits(from: .top, to: .bottom, count: pitsToTransfer, owners: &owners)
+                returnedCount = transfer.returned
+                newlySoldCount = transfer.newlySold
+                netTransferredToBottom = transfer.total
+                newTopOwned = topOwned - transfer.total
+                newBottomOwned = bottomOwned + transfer.total
                 carriedTopDebt = remainderDebt
-                if newTopOwned == 0 {
-                    matchWinner = .bottom
-                    bankruptcyReason = "Đối thủ mất hết cả 5 ô ruộng!"
-                }
             }
         }
 
@@ -283,6 +283,8 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
             bottomOwnedCount: newBottomOwned,
             topOwnedCount: newTopOwned,
             netPitsTransferredToBottom: netTransferredToBottom,
+            returnedPitsCount: returnedCount,
+            newlySoldPitsCount: newlySoldCount,
             carriedBottomDebt: carriedBottomDebt,
             carriedTopDebt: carriedTopDebt,
             matchWinner: matchWinner,
@@ -290,32 +292,34 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
         )
     }
 
-    /// Chuyển `count` ô ruộng từ `seller` sang `buyer`: ưu tiên trả lại ruộng đã mua trước, sau đó bán từ mép gần đối phương.
-    private func transferPits(from seller: Player, to buyer: Player, count: Int, owners: inout [Int: Player]) -> Int {
-        guard count > 0 else { return 0 }
-        // Thứ tự bán tự nhiên: ưu tiên trả lại ô vốn của buyer trước, sau đó bán các ô gốc của seller từ phải sang trái
+    /// Chuyển `count` ô ruộng từ `seller` sang `buyer`:
+    /// Ưu tiên trả lại các ô vốn thuộc `buyer` trước (`returned`), sau đó mới bán các ô gốc của `seller` (`newlySold`).
+    private func transferPits(
+        from seller: Player,
+        to buyer: Player,
+        count: Int,
+        owners: inout [Int: Player]
+    ) -> (total: Int, returned: Int, newlySold: Int) {
+        guard count > 0 else { return (0, 0, 0) }
         let buyerOriginals = buyer.danPitIndices.filter { owners[$0] == seller }
         let sellerOriginals: [Int] = (seller == .bottom ? [4, 3, 2, 1, 0] : [6, 7, 8, 9, 10])
             .filter { owners[$0] == seller }
-        let candidates = buyerOriginals + sellerOriginals
 
-        var moved = 0
-        for idx in candidates.prefix(count) {
+        var remaining = count
+        var returned = 0
+        for idx in buyerOriginals where remaining > 0 {
             owners[idx] = buyer
-            moved += 1
+            returned += 1
+            remaining -= 1
         }
-        return moved
-    }
 
-    /// Chuộc lại `count` ô ruộng gốc của `redeemer` hiện đang do `holder` nắm giữ.
-    private func redeemPits(for redeemer: Player, from holder: Player, count: Int, owners: inout [Int: Player]) -> Int {
-        guard count > 0 else { return 0 }
-        let pawnedOriginals = redeemer.danPitIndices.filter { owners[$0] == holder }
-        var redeemed = 0
-        for idx in pawnedOriginals.prefix(count) {
-            owners[idx] = redeemer
-            redeemed += 1
+        var newlySold = 0
+        for idx in sellerOriginals where remaining > 0 {
+            owners[idx] = buyer
+            newlySold += 1
+            remaining -= 1
         }
-        return redeemed
+
+        return (returned + newlySold, returned, newlySold)
     }
 }

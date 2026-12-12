@@ -391,7 +391,6 @@ final class GameViewModel: ObservableObject {
         }
 
         let previousWinner = boardState.winner
-        let prevBottomOwned = boardState.ownedPitCount(for: .bottom)
         cancelAllRunningWork()
 
         self.rules = settings.rules
@@ -425,11 +424,17 @@ final class GameViewModel: ObservableObject {
         HapticManager.shared.tap()
 
         let delta = settlement.netPitsTransferredToBottom
+        let returned = settlement.returnedPitsCount
+        let sold = settlement.newlySoldPitsCount
         if delta > 0 {
-            let isRedeem = prevBottomOwned < 5 && settlement.bottomOwnedCount <= 5
-            let actionTitle = isRedeem
-                ? "Ván \(roundNumber) • Chuộc lại \(delta) ô ruộng!"
-                : "Ván \(roundNumber) • Mua thêm \(delta) ô ruộng!"
+            let actionTitle: String
+            if returned > 0 && sold > 0 {
+                actionTitle = "Ván \(roundNumber) • Chuộc \(returned) ô & mua thêm \(sold) ô!"
+            } else if returned > 0 {
+                actionTitle = "Ván \(roundNumber) • Chuộc lại \(returned) ô ruộng!"
+            } else {
+                actionTitle = "Ván \(roundNumber) • Mua thêm \(sold) ô ruộng!"
+            }
             let debtNote = settlement.carriedTopDebt > 0 ? " • \(playerName(for: .top)) nợ lẻ \(settlement.carriedTopDebt) dân" : ""
             showCallout(
                 title: actionTitle,
@@ -439,11 +444,14 @@ final class GameViewModel: ObservableObject {
                 duration: 2.8
             )
         } else if delta < 0 {
-            let soldCount = abs(delta)
-            let isRedeem = prevBottomOwned > 5 && settlement.topOwnedCount <= 5
-            let actionTitle = isRedeem
-                ? "Ván \(roundNumber) • \(playerName(for: .top)) chuộc \(soldCount) ô!"
-                : "Ván \(roundNumber) • Cầm/Bán \(soldCount) ô ruộng!"
+            let actionTitle: String
+            if returned > 0 && sold > 0 {
+                actionTitle = "Ván \(roundNumber) • Trả \(returned) ô & bán thêm \(sold) ô!"
+            } else if returned > 0 {
+                actionTitle = "Ván \(roundNumber) • Trả lại \(returned) ô cho \(playerName(for: .top))!"
+            } else {
+                actionTitle = "Ván \(roundNumber) • Cầm/Bán \(sold) ô ruộng!"
+            }
             let debtNote = settlement.carriedBottomDebt > 0 ? " • \(playerName(for: .bottom)) nợ lẻ \(settlement.carriedBottomDebt) dân" : ""
             showCallout(
                 title: actionTitle,
