@@ -143,8 +143,8 @@ struct GameView: View {
                 .frame(width: geo.size.width, height: geo.size.height)
             }
 
-            // 2. Lớp hoạt ảnh bốc, thả từng viên, gom ăn về giỏ & chữ nổi dân gian
-            AnimationOverlayView(viewModel: viewModel)
+            // 2. Lớp hoạt ảnh bốc, thả từng viên, gom ăn về giỏ & chữ nổi dân gian (tách biệt hoàn toàn khỏi BoardView!)
+            AnimationOverlayView(viewModel: viewModel, fx: viewModel.fx)
         }
         // Ảnh nền đặt trong .background để giữ đúng kích thước khung thật của iPad & iPhone
         .background {

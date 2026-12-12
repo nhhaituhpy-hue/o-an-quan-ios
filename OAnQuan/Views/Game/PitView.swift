@@ -39,14 +39,14 @@ struct DanPitView: View {
             let radiusY = h * 0.27
 
             ZStack {
-                // Hốc gỗ lõm sâu
+                // Hốc gỗ lõm sâu (thuần gradient + strokeBorder, bỏ .blur().mask() gây tụt FPS trên iPad Retina!)
                 RoundedRectangle(cornerRadius: minDim * 0.22, style: .continuous)
                     .fill(
                         RadialGradient(
                             colors: [
                                 FolkTheme.pitInteriorWarm,
                                 FolkTheme.pitInteriorDark,
-                                Color.black.opacity(0.68)
+                                Color.black.opacity(0.72)
                             ],
                             center: .center,
                             startRadius: minDim * 0.08,
@@ -54,12 +54,9 @@ struct DanPitView: View {
                         )
                     )
                     .overlay(
-                        // Bóng lõm phía trên trái tạo cảm giác khắc sâu xuống mặt gỗ
                         RoundedRectangle(cornerRadius: minDim * 0.22, style: .continuous)
-                            .stroke(Color.black.opacity(0.58), lineWidth: 2.5)
-                            .blur(radius: 1.5)
-                            .offset(x: 1, y: 1.5)
-                            .mask(RoundedRectangle(cornerRadius: minDim * 0.22, style: .continuous))
+                            .strokeBorder(Color.black.opacity(0.55), lineWidth: 2.2)
+                            .padding(1.2)
                     )
                     .overlay(
                         // Viền sáng / nhấn trạng thái
@@ -315,14 +312,14 @@ struct QuanPitView: View {
             let shape = QuanSemicircleShape(isLeftSide: isLeftSide)
 
             ZStack {
-                // Hốc bán nguyệt khắc sâu vào gỗ
+                // Hốc bán nguyệt khắc sâu vào gỗ (thuần gradient + strokeBorder, không dùng .blur().mask())
                 shape
                     .fill(
                         RadialGradient(
                             colors: [
                                 FolkTheme.pitInteriorWarm,
                                 FolkTheme.pitInteriorDark,
-                                Color.black.opacity(0.75)
+                                Color.black.opacity(0.78)
                             ],
                             center: UnitPoint(x: isLeftSide ? 0.62 : 0.38, y: 0.5),
                             startRadius: minDim * 0.06,
@@ -331,10 +328,8 @@ struct QuanPitView: View {
                     )
                     .overlay(
                         shape
-                            .stroke(Color.black.opacity(0.65), lineWidth: 3)
-                            .blur(radius: 1.8)
-                            .offset(x: 1, y: 2)
-                            .mask(shape)
+                            .strokeBorder(Color.black.opacity(0.6), lineWidth: 2.5)
+                            .padding(1.5)
                     )
                     .overlay(
                         shape

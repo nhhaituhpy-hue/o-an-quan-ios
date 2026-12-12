@@ -46,7 +46,8 @@ struct BoardView: View {
                             .strokeBorder(FolkTheme.warmGold.opacity(0.32), lineWidth: 1.0)
                             .padding(5)
                     )
-                    .shadow(color: Color.black.opacity(0.55), radius: 16, x: 0, y: 10)
+                    .drawingGroup()
+                    .shadow(color: Color.black.opacity(0.50), radius: 12, x: 0, y: 8)
 
                 // Bố cục 12 ô chuẩn Ô Ăn Quan: [Quan Trái 11] | [Hàng trên 10..6 / Hàng dưới 0..4] | [Quan Phải 5]
                 HStack(spacing: innerSpacing) {

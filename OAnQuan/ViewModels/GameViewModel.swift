@@ -83,10 +83,37 @@ struct TurnAnnouncement: Identifiable, Equatable {
     let subtitle: String
 }
 
-/// ViewModel trung tâm điều phối toàn bộ luồng chơi, hoạt ảnh mượt mà từng bước,
-/// hiệu ứng thả sỏi / gom ăn / ăn Quan, nhắc lượt nhấp nháy, chuỗi nhiều ván (vay quân) và AI.
+/// Lớp trạng thái hiệu ứng tách riêng khỏi `GameViewModel`!
+/// Chỉ `AnimationOverlayView` lắng nghe đối tượng này, giúp `GameView`, `BoardView` và 12 `PitView`
+/// KHÔNG BAO GIỜ bị vẽ lại khi tay di chuyển, sỏi bay hay vòng gợn sóng cập nhật!
+@MainActor
+final class BoardFXState: ObservableObject {
+    @Published var floatingHand: FloatingHandState? = nil
+    @Published var flyingStones: [FlyingStoneItem] = []
+    @Published var activeRipples: [PitRipple] = []
+    @Published var activeCaptureBursts: [CaptureBurstEffect] = []
+    @Published var basketGainPopups: [BasketGainPopup] = []
+    @Published var floatingCallout: FloatingCallout? = nil
+    @Published var turnAnnouncement: TurnAnnouncement? = nil
+
+    func resetAll() {
+        floatingHand = nil
+        flyingStones.removeAll()
+        activeRipples.removeAll()
+        activeCaptureBursts.removeAll()
+        basketGainPopups.removeAll()
+        floatingCallout = nil
+        turnAnnouncement = nil
+    }
+}
+
+/// ViewModel trung tâm điều phối toàn bộ luồng chơi, hoạt ảnh mượt mà 120fps,
+/// hiệu ứng thả sỏi / gom ăn / ăn Quan, nhắc lượt nhấp nháy, chuỗi nhiều ván (Bán ruộng) và AI.
 @MainActor
 final class GameViewModel: ObservableObject {
+
+    /// Trạng thái lớp phủ hiệu ứng tách biệt (không trigger re-render cho BoardView!).
+    let fx = BoardFXState()
 
     // MARK: - Published Game State
 
@@ -107,21 +134,14 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var isAIThinking: Bool = false
     @Published private(set) var statusBannerText: String = ""
 
-    // MARK: - Published Animation Overlays
+    // MARK: - Published Board Highlights
 
-    @Published private(set) var floatingHand: FloatingHandState? = nil
-    @Published private(set) var flyingStones: [FlyingStoneItem] = []
     @Published private(set) var activePitIndex: Int? = nil
     @Published private(set) var impactPitIndex: Int? = nil
     @Published private(set) var highlightedEmptyPitIndex: Int? = nil
     @Published private(set) var highlightedCapturePitIndex: Int? = nil
-    @Published private(set) var activeRipples: [PitRipple] = []
-    @Published private(set) var activeCaptureBursts: [CaptureBurstEffect] = []
-    @Published private(set) var basketGainPopups: [BasketGainPopup] = []
     @Published private(set) var bottomBasketPulseToken: Int = 0
     @Published private(set) var topBasketPulseToken: Int = 0
-    @Published private(set) var floatingCallout: FloatingCallout? = nil
-    @Published private(set) var turnAnnouncement: TurnAnnouncement? = nil
     @Published private(set) var showGameOverOverlay: Bool = false
 
     // MARK: - Board Coordinate Cache
@@ -293,7 +313,7 @@ final class GameViewModel: ObservableObject {
         selectedPitIndex = nil
         hoveredSwipeDirection = nil
         hintMove = nil
-        turnAnnouncement = nil
+        fx.turnAnnouncement = nil
 
         undoStack.append(boardState)
         if undoStack.count > 25 {
@@ -540,7 +560,7 @@ final class GameViewModel: ObservableObject {
                 // Rút quân khỏi ô nhấc lên nắm tay
                 withAnimation(.spring(response: 0.30, dampingFraction: 0.74)) {
                     boardState.pits[pitIndex].danCount = 0
-                    floatingHand = FloatingHandState(
+                    fx.floatingHand = FloatingHandState(
                         pitIndex: pitIndex,
                         stonesRemaining: stoneCount,
                         player: player,
@@ -558,17 +578,17 @@ final class GameViewModel: ObservableObject {
                 if Task.isCancelled { return }
 
             case let .drop(player, fromPitIndex, toPitIndex, remainingInHand):
-                // Nhịp lướt tay LIỀN MẠCH không phanh dừng ở từng ô:
-                // Tay lướt đều sang ô kế tiếp, đồng thời viên sỏi thả vòng cung tự nhiên rơi thẳng xuống hốc gỗ!
-                let stepDur = max(0.15, 0.30 * mult())
+                // Nhịp rải chậm rãi, êm ái 60/120fps không phanh dừng giữa các ô:
+                // 0.44s mỗi ô ở mức 1x (~2.2 viên/giây), đúng 1 nhịp chờ duy nhất -> chuyển ô liền mạch 0ms giật!
+                let stepDur = max(0.22, 0.44 * mult())
                 let isLastStoneInHand = (remainingInHand == 0)
 
-                // 1) Tay lướt liền mạch (.linear giữa chừng để không bị khựng, .easeOut ở viên cuối)
+                // 1) Tay lướt đều mượt mà thuần CoreAnimation (.linear giữa chừng, .easeOut ở viên cuối)
                 let handAnim: Animation = isLastStoneInHand
                     ? .easeOut(duration: stepDur)
                     : .linear(duration: stepDur)
                 withAnimation(handAnim) {
-                    floatingHand = FloatingHandState(
+                    fx.floatingHand = FloatingHandState(
                         pitIndex: toPitIndex,
                         stonesRemaining: remainingInHand,
                         player: player,
@@ -576,12 +596,12 @@ final class GameViewModel: ObservableObject {
                     )
                 }
 
-                // 2) Viên sỏi tách ra từ vị trí tay bay theo cung mượt mà xuống tâm ô đích
+                // 2) Viên sỏi tách ra từ vị trí tay lướt xuống tâm hốc gỗ đúng khớp lúc tay tới ô
                 if let toPt = pitCenters[toPitIndex] {
                     let fromPt = pitCenters[fromPitIndex] ?? toPt
                     let releasePt = CGPoint(
-                        x: fromPt.x * 0.35 + toPt.x * 0.65,
-                        y: fromPt.y * 0.35 + toPt.y * 0.65 - 38
+                        x: fromPt.x * 0.45 + toPt.x * 0.55,
+                        y: fromPt.y * 0.45 + toPt.y * 0.55 - 36
                     )
                     spawnFlyingStone(
                         from: releasePt,
@@ -589,17 +609,17 @@ final class GameViewModel: ObservableObject {
                         isQuan: false,
                         seed: toPitIndex * 17 + remainingInHand,
                         delay: 0,
-                        duration: stepDur * 0.92,
-                        arcHeight: 16,
+                        duration: stepDur,
+                        arcHeight: 0,
                         style: .handDrop
                     )
                 }
 
-                // Chờ đúng 1 nhịp liền mạch duy nhất (không dừng 3 nhịp ngắt quãng như trước!)
-                try? await sleepSeconds(stepDur * 0.92)
+                // Đúng 1 nhịp duy nhất khớp trọn thời gian lướt -> tránh lệch khung hình 60Hz trên iPad Mini!
+                try? await sleepSeconds(stepDur)
                 if Task.isCancelled { return }
 
-                // 3) Sỏi chạm đáy hốc gỗ -> cập nhật gọn 1 lần (không kích hoạt spring layout lại cả cụm sỏi)
+                // 3) Sỏi chạm đáy hốc gỗ -> cập nhật gọn 1 lần, âm thanh phát ở background queue (0ms chặn UI)
                 activePitIndex = toPitIndex
                 boardState.pits[toPitIndex].danCount += 1
                 triggerRipple(at: toPitIndex, color: FolkTheme.warmGold, withSparks: true)
@@ -607,16 +627,14 @@ final class GameViewModel: ObservableObject {
                 HapticManager.shared.stoneDrop()
 
                 if isLastStoneInHand {
-                    try? await sleepSeconds(0.08 * mult())
-                } else {
-                    try? await sleepSeconds(stepDur * 0.08)
+                    try? await sleepSeconds(0.12 * mult())
+                    if Task.isCancelled { return }
                 }
-                if Task.isCancelled { return }
 
             case let .capture(player, emptyPitIndex, targetPitIndex, capturedDan, capturedQuan, pointsEarned, comboIndex):
                 // Hạ tay để chuẩn bị hiệu ứng gom ăn hoành tráng
                 withAnimation(.easeOut(duration: 0.2)) {
-                    floatingHand = nil
+                    fx.floatingHand = nil
                 }
 
                 // 1) Nhấn mạnh ô đệm trống + ô mục tiêu sắp bị gom ăn
@@ -730,7 +748,7 @@ final class GameViewModel: ObservableObject {
 
             case let .stopTurn(_, reason, atPitIndex):
                 withAnimation(.easeOut(duration: 0.22)) {
-                    floatingHand = nil
+                    fx.floatingHand = nil
                 }
                 activePitIndex = atPitIndex
                 if reason == .forbiddenEarlyQuan {
@@ -875,9 +893,9 @@ final class GameViewModel: ObservableObject {
         }
 
         // Đồng bộ chính xác tuyệt đối với kết quả từ GameEngine
+        fx.floatingHand = nil
         withAnimation(.easeInOut(duration: 0.22)) {
             boardState = finalState
-            floatingHand = nil
             activePitIndex = nil
             impactPitIndex = nil
             highlightedEmptyPitIndex = nil
@@ -972,8 +990,8 @@ final class GameViewModel: ObservableObject {
         // Dọn dẹp các nhãn nổi tạm thời và tự động mở ngay bảng tổng kết ván đấu!
         calloutTask?.cancel()
         turnBannerTask?.cancel()
-        floatingCallout = nil
-        turnAnnouncement = nil
+        fx.floatingCallout = nil
+        fx.turnAnnouncement = nil
 
         try? await sleepSeconds(0.28)
         guard !Task.isCancelled, boardState.isGameOver else { return }
@@ -1018,16 +1036,16 @@ final class GameViewModel: ObservableObject {
 
         let announcement = TurnAnnouncement(player: player, title: title, subtitle: subtitle)
         withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-            turnAnnouncement = announcement
+            fx.turnAnnouncement = announcement
         }
 
         turnBannerTask = Task { [weak self] in
             try? await self?.sleepSeconds(1.35)
             if Task.isCancelled { return }
             await MainActor.run {
-                if self?.turnAnnouncement?.id == announcement.id {
+                if self?.fx.turnAnnouncement?.id == announcement.id {
                     withAnimation(.easeOut(duration: 0.32)) {
-                        self?.turnAnnouncement = nil
+                        self?.fx.turnAnnouncement = nil
                     }
                 }
             }
@@ -1055,46 +1073,46 @@ final class GameViewModel: ObservableObject {
             arcHeight: arcHeight,
             style: style
         )
-        flyingStones.append(item)
+        fx.flyingStones.append(item)
 
         let cleanupDelay = delay + duration + 0.02
         Task { [weak self] in
             try? await self?.sleepSeconds(cleanupDelay)
             await MainActor.run {
-                self?.flyingStones.removeAll { $0.id == item.id }
+                self?.fx.flyingStones.removeAll { $0.id == item.id }
             }
         }
     }
 
     private func triggerRipple(at pitIndex: Int, color: Color, withSparks: Bool) {
         let ripple = PitRipple(pitIndex: pitIndex, color: color, withSparks: withSparks)
-        activeRipples.append(ripple)
+        fx.activeRipples.append(ripple)
         Task { [weak self] in
-            try? await self?.sleepSeconds(0.62)
+            try? await self?.sleepSeconds(0.50)
             await MainActor.run {
-                self?.activeRipples.removeAll { $0.id == ripple.id }
+                self?.fx.activeRipples.removeAll { $0.id == ripple.id }
             }
         }
     }
 
     private func triggerCaptureBurst(at pitIndex: Int, isQuan: Bool) {
         let burst = CaptureBurstEffect(pitIndex: pitIndex, isQuan: isQuan)
-        activeCaptureBursts.append(burst)
+        fx.activeCaptureBursts.append(burst)
         Task { [weak self] in
             try? await self?.sleepSeconds(isQuan ? 1.35 : 0.85)
             await MainActor.run {
-                self?.activeCaptureBursts.removeAll { $0.id == burst.id }
+                self?.fx.activeCaptureBursts.removeAll { $0.id == burst.id }
             }
         }
     }
 
     private func spawnBasketGainPopup(for player: Player, text: String, isQuan: Bool) {
         let popup = BasketGainPopup(player: player, text: text, isQuan: isQuan)
-        basketGainPopups.append(popup)
+        fx.basketGainPopups.append(popup)
         Task { [weak self] in
             try? await self?.sleepSeconds(1.25)
             await MainActor.run {
-                self?.basketGainPopups.removeAll { $0.id == popup.id }
+                self?.fx.basketGainPopups.removeAll { $0.id == popup.id }
             }
         }
     }
@@ -1114,16 +1132,16 @@ final class GameViewModel: ObservableObject {
             anchorPitIndex: anchorPitIndex
         )
         withAnimation(.spring(response: 0.30, dampingFraction: 0.72)) {
-            floatingCallout = callout
+            fx.floatingCallout = callout
         }
 
         calloutTask = Task { [weak self] in
             try? await self?.sleepSeconds(duration)
             if Task.isCancelled { return }
             await MainActor.run {
-                if self?.floatingCallout?.id == callout.id {
+                if self?.fx.floatingCallout?.id == callout.id {
                     withAnimation(.easeOut(duration: 0.28)) {
-                        self?.floatingCallout = nil
+                        self?.fx.floatingCallout = nil
                     }
                 }
             }
@@ -1137,13 +1155,7 @@ final class GameViewModel: ObservableObject {
         turnBannerTask?.cancel()
         isAnimating = false
         isAIThinking = false
-        floatingHand = nil
-        flyingStones.removeAll()
-        activeRipples.removeAll()
-        activeCaptureBursts.removeAll()
-        basketGainPopups.removeAll()
-        floatingCallout = nil
-        turnAnnouncement = nil
+        fx.resetAll()
         activePitIndex = nil
         impactPitIndex = nil
         highlightedEmptyPitIndex = nil

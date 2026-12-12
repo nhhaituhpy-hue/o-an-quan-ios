@@ -32,33 +32,30 @@ struct DanPebbleView: View {
     }
 
     var body: some View {
-        Ellipse()
-            .fill(
-                RadialGradient(
-                    colors: [palette.light, palette.mid, palette.dark],
-                    center: UnitPoint(x: 0.32, y: 0.28),
-                    startRadius: size * 0.05,
-                    endRadius: size * 0.78
-                )
-            )
-            .overlay(
-                Ellipse()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.45), Color.clear],
-                            startPoint: .topLeading,
-                            endPoint: .center
-                        )
+        let w = size * aspectRatio
+        ZStack {
+            // Bóng đổ phẳng siêu nhẹ thay cho `.shadow()` Gaussian blur (tiết kiệm 50 lần offscreen GPU pass!)
+            Ellipse()
+                .fill(Color.black.opacity(0.36))
+                .frame(width: w, height: size)
+                .offset(x: 1.0, y: 1.6)
+
+            Ellipse()
+                .fill(
+                    RadialGradient(
+                        colors: [palette.light, palette.mid, palette.dark],
+                        center: UnitPoint(x: 0.32, y: 0.28),
+                        startRadius: size * 0.05,
+                        endRadius: size * 0.78
                     )
-                    .padding(size * 0.14)
-            )
-            .overlay(
-                Ellipse()
-                    .stroke(Color.black.opacity(0.28), lineWidth: 0.6)
-            )
-            .frame(width: size * aspectRatio, height: size)
-            .rotationEffect(rotationAngle)
-            .shadow(color: Color.black.opacity(0.42), radius: 2, x: 1, y: 1.8)
+                )
+                .overlay(
+                    Ellipse()
+                        .stroke(Color.black.opacity(0.28), lineWidth: 0.6)
+                )
+                .frame(width: w, height: size)
+        }
+        .rotationEffect(rotationAngle)
     }
 }
 

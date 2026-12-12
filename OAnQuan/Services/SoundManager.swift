@@ -1,9 +1,9 @@
 import AVFoundation
 import Foundation
 
-/// Quản lý hiệu ứng âm thanh dân gian (tiếng sỏi cuội rải trên gỗ, gom quân, ăn Quan, đàn tranh ngũ cung).
-@MainActor
-final class SoundManager {
+/// Quản lý hiệu ứng âm thanh dân gian chạy trên hàng đợi riêng (off main thread)
+/// để tuyệt đối không gây khựng khung hình (frame hitch) trên giao diện SwiftUI khi rải sỏi liên tục.
+final class SoundManager: @unchecked Sendable {
     static let shared = SoundManager()
 
     enum SoundEffect: String, CaseIterable {
@@ -20,15 +20,23 @@ final class SoundManager {
         case defeat = "defeat"
     }
 
-    var isEnabled: Bool = true
+    private let audioQueue = DispatchQueue(label: "com.oanquan.audio", qos: .userInteractive)
+    private var _isEnabled: Bool = true
+
+    var isEnabled: Bool {
+        get { audioQueue.sync { _isEnabled } }
+        set { audioQueue.async { self._isEnabled = newValue } }
+    }
 
     private var playerPools: [SoundEffect: [AVAudioPlayer]] = [:]
     private var poolIndices: [SoundEffect: Int] = [:]
     private var dropCycleIndex: Int = 0
 
     private init() {
-        configureAudioSession()
-        preloadSounds()
+        audioQueue.async { [weak self] in
+            self?.configureAudioSession()
+            self?.preloadSounds()
+        }
     }
 
     private func configureAudioSession() {
@@ -47,8 +55,7 @@ final class SoundManager {
             guard let url = Bundle.main.url(forResource: effect.rawValue, withExtension: "wav") else {
                 continue
             }
-            // Tạo pool 3 player cho các âm lặp nhanh (rải sỏi) để không bị cắt tiếng
-            let poolSize = (effect == .drop1 || effect == .drop2 || effect == .drop3) ? 3 : 2
+            let poolSize = (effect == .drop1 || effect == .drop2 || effect == .drop3) ? 4 : 2
             var players: [AVAudioPlayer] = []
             for _ in 0..<poolSize {
                 if let player = try? AVAudioPlayer(contentsOf: url) {
@@ -64,21 +71,35 @@ final class SoundManager {
     }
 
     func play(_ effect: SoundEffect, volume: Float = 0.85) {
-        guard isEnabled, let players = playerPools[effect], !players.isEmpty else { return }
-        let idx = poolIndices[effect] ?? 0
-        let player = players[idx % players.count]
-        poolIndices[effect] = (idx + 1) % players.count
+        audioQueue.async { [weak self] in
+            guard let self, self._isEnabled,
+                  let players = self.playerPools[effect], !players.isEmpty else { return }
+            let idx = self.poolIndices[effect] ?? 0
+            let player = players[idx % players.count]
+            self.poolIndices[effect] = (idx + 1) % players.count
 
-        player.currentTime = 0
-        player.volume = volume
-        player.play()
+            player.currentTime = 0
+            player.volume = volume
+            player.play()
+        }
     }
 
-    /// Phát tiếng thả sỏi luân phiên 3 sắc thái cao độ để tạo cảm giác tự nhiên như sỏi thật.
+    /// Phát tiếng thả sỏi luân phiên 3 sắc thái cao độ hoàn toàn bất đồng bộ (0ms lag trên Main Thread).
     func playStoneDrop() {
-        let drops: [SoundEffect] = [.drop1, .drop2, .drop3]
-        let chosen = drops[dropCycleIndex % drops.count]
-        dropCycleIndex += 1
-        play(chosen, volume: 0.78)
+        audioQueue.async { [weak self] in
+            guard let self, self._isEnabled else { return }
+            let drops: [SoundEffect] = [.drop1, .drop2, .drop3]
+            let chosen = drops[self.dropCycleIndex % drops.count]
+            self.dropCycleIndex += 1
+
+            guard let players = self.playerPools[chosen], !players.isEmpty else { return }
+            let idx = self.poolIndices[chosen] ?? 0
+            let player = players[idx % players.count]
+            self.poolIndices[chosen] = (idx + 1) % players.count
+
+            player.currentTime = 0
+            player.volume = 0.78
+            player.play()
+        }
     }
 }

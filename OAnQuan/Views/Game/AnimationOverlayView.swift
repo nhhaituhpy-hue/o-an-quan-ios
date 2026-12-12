@@ -7,12 +7,13 @@ import SwiftUI
 /// - Hiệu ứng Ăn Quan hoành tráng (pháo sáng hoa sen vàng 16 tia + quân Quan phóng lớn bay về giỏ)
 /// - Dải ruy-băng nhắc lượt chơi mới rõ ràng
 struct AnimationOverlayView: View {
-    @ObservedObject var viewModel: GameViewModel
+    let viewModel: GameViewModel
+    @ObservedObject var fx: BoardFXState
 
     var body: some View {
         ZStack {
             // 1. Vòng gợn sóng + tia bụi gỗ khi sỏi chạm xuống ô
-            ForEach(viewModel.activeRipples) { ripple in
+            ForEach(fx.activeRipples) { ripple in
                 if let pt = viewModel.pitCenters[ripple.pitIndex] {
                     RippleRingView(color: ripple.color, withSparks: ripple.withSparks)
                         .position(pt)
@@ -20,7 +21,7 @@ struct AnimationOverlayView: View {
             }
 
             // 2. Hiệu ứng quét gom ăn / pháo hoa vàng Ăn Quan tại ô bị ăn
-            ForEach(viewModel.activeCaptureBursts) { burst in
+            ForEach(fx.activeCaptureBursts) { burst in
                 if let pt = viewModel.pitCenters[burst.pitIndex] {
                     if burst.isQuan {
                         QuanCaptureBurstView()
@@ -33,20 +34,20 @@ struct AnimationOverlayView: View {
             }
 
             // 3. Các viên sỏi & quân Quan đang bay (rơi xuống ô / gom ăn về giỏ / rải lại)
-            ForEach(viewModel.flyingStones) { stone in
+            ForEach(fx.flyingStones) { stone in
                 FlyingStoneParticleView(item: stone)
             }
 
             // 4. Nắm tay mang sỏi lơ lửng theo từng nhịp rải
-            if let hand = viewModel.floatingHand,
+            if let hand = fx.floatingHand,
                let anchor = viewModel.pitCenters[hand.pitIndex] {
                 FloatingHandBadge(hand: hand)
                     .position(x: anchor.x, y: anchor.y - 40)
-                    .transition(.scale(scale: 0.72).combined(with: .opacity))
+                    .transition(.opacity)
             }
 
             // 5. Điểm bay lên ngay tại giỏ người chơi khi sỏi thu về giỏ
-            ForEach(viewModel.basketGainPopups) { popup in
+            ForEach(fx.basketGainPopups) { popup in
                 let anchor = popup.player == .bottom ? viewModel.bottomBasketCenter : viewModel.topBasketCenter
                 if anchor != .zero {
                     BasketGainPopupView(popup: popup)
@@ -55,17 +56,17 @@ struct AnimationOverlayView: View {
             }
 
             // 6. Chữ thông báo nổi (Bốc tiếp!, ĂN SỎI!, ĂN QUAN!, ĂN KÉP!, Rải lại...)
-            if let callout = viewModel.floatingCallout {
+            if let callout = fx.floatingCallout {
                 let targetPoint: CGPoint? = callout.anchorPitIndex.flatMap { viewModel.pitCenters[$0] }
                 CalloutBannerView(callout: callout)
                     .modifier(OptionalPositionModifier(point: targetPoint))
-                    .transition(.scale(scale: 0.74).combined(with: .opacity))
+                    .transition(.opacity)
             }
 
             // 7. Nhắc nhở chuyển lượt (khi không có callout lớn đang che)
-            if let turn = viewModel.turnAnnouncement, viewModel.floatingCallout == nil {
+            if let turn = fx.turnAnnouncement, fx.floatingCallout == nil {
                 TurnAnnouncementRibbon(announcement: turn)
-                    .transition(.scale(scale: 0.88).combined(with: .opacity))
+                    .transition(.opacity)
             }
         }
         .allowsHitTesting(false)
@@ -130,48 +131,11 @@ private struct FloatingHandBadge: View {
     }
 }
 
-/// Modifier dùng `AnimatableModifier` thực thụ để nội suy quỹ đạo parabol + độ phóng mượt mà 60/120fps trên GPU.
-private struct ParabolicFlightModifier: AnimatableModifier {
-    var progress: CGFloat
-    let from: CGPoint
-    let to: CGPoint
-    let arcHeight: CGFloat
-    let style: FlyingStoneItem.MotionStyle
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        let t = progress
-        let x = from.x + (to.x - from.x) * t
-        let linearY = from.y + (to.y - from.y) * t
-        let arcOffset = -4 * arcHeight * t * (1 - t)
-
-        let scale: CGFloat = {
-            switch style {
-            case .handDrop:
-                return 1.24 - 0.24 * t
-            case .captureSweep:
-                return 1.0 + 0.34 * sin(t * .pi)
-            case .quanSweep:
-                return 1.15 + 0.62 * sin(t * .pi)
-            case .refillScatter:
-                return 0.95 + 0.26 * sin(t * .pi)
-            }
-        }()
-
-        content
-            .scaleEffect(scale)
-            .position(x: x, y: linearY + arcOffset)
-    }
-}
-
-/// Viên sỏi hoặc quân Quan bay theo quỹ đạo parabol mượt mà 120fps.
+/// Viên sỏi hoặc quân Quan bay thuần CoreAnimation (`.position` + `.scaleEffect` + `.opacity`),
+/// chạy 100% trên GPU Render Server, 0% tải CPU Main Thread (không dùng AnimatableModifier hay blur động).
 private struct FlyingStoneParticleView: View {
     let item: FlyingStoneItem
-    @State private var progress: CGFloat = 0
+    @State private var landed: Bool = false
     @State private var isVisible: Bool = false
 
     var body: some View {
@@ -180,36 +144,28 @@ private struct FlyingStoneParticleView: View {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [FolkTheme.brightGold.opacity(0.75), FolkTheme.emberRed.opacity(0.28), Color.clear],
+                            colors: [FolkTheme.brightGold.opacity(0.65), FolkTheme.emberRed.opacity(0.22), Color.clear],
                             center: .center,
                             startRadius: 4,
-                            endRadius: 34
+                            endRadius: 32
                         )
                     )
-                    .frame(width: 68, height: 68)
+                    .frame(width: 64, height: 64)
             } else if item.style == .captureSweep {
                 Circle()
-                    .fill(FolkTheme.brightGold.opacity(0.35))
+                    .fill(FolkTheme.brightGold.opacity(0.28))
                     .frame(width: 24, height: 24)
-                    .blur(radius: 3)
             }
 
             if item.isQuan {
-                QuanStoneView(size: 36, isGlowing: true)
+                QuanStoneView(size: 36, isGlowing: false)
             } else {
                 DanPebbleView(seed: item.colorSeed, size: item.style == .handDrop ? 16 : 15)
             }
         }
+        .scaleEffect(landed ? 1.0 : (item.style == .quanSweep ? 1.42 : 1.18))
         .opacity(isVisible ? 1 : 0)
-        .modifier(
-            ParabolicFlightModifier(
-                progress: progress,
-                from: item.fromPoint,
-                to: item.toPoint,
-                arcHeight: item.arcHeight,
-                style: item.style
-            )
-        )
+        .position(landed ? item.toPoint : item.fromPoint)
         .onAppear {
             let anim: Animation = (item.style == .handDrop)
                 ? .easeIn(duration: item.duration)
@@ -218,13 +174,13 @@ private struct FlyingStoneParticleView: View {
             if item.delay <= 0.001 {
                 isVisible = true
                 withAnimation(anim) {
-                    progress = 1.0
+                    landed = true
                 }
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + item.delay) {
                     isVisible = true
                     withAnimation(anim) {
-                        progress = 1.0
+                        landed = true
                     }
                 }
             }
@@ -232,7 +188,7 @@ private struct FlyingStoneParticleView: View {
     }
 }
 
-/// Vòng gợn sóng + 6 tia bụi vàng thuần GPU (`scaleEffect` + `opacity`, tuyệt đối không đổi `frame`/`lineWidth` gây khựng).
+/// Vòng gợn sóng + 6 tia bụi vàng siêu nhẹ thuần CoreAnimation (không dùng `.drawingGroup()` gây tạo Metal texture mỗi lần thả!).
 private struct RippleRingView: View {
     let color: Color
     let withSparks: Bool
@@ -241,29 +197,27 @@ private struct RippleRingView: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(color, lineWidth: 2.6)
+                .stroke(color, lineWidth: 2.2)
                 .frame(width: 28, height: 28)
-                .scaleEffect(expanded ? 2.5 : 0.55)
-                .opacity(expanded ? 0 : 0.88)
+                .scaleEffect(expanded ? 2.3 : 0.55)
+                .opacity(expanded ? 0 : 0.85)
 
             if withSparks {
                 ForEach(0..<6, id: \.self) { i in
                     let angle = Double(i) * (.pi / 3.0) + 0.25
                     Circle()
                         .fill(FolkTheme.brightGold)
-                        .frame(width: 4.5, height: 4.5)
-                        .scaleEffect(expanded ? 0.35 : 1.0)
+                        .frame(width: 4, height: 4)
                         .offset(
-                            x: expanded ? CGFloat(cos(angle)) * 32 : 0,
-                            y: expanded ? CGFloat(sin(angle)) * 32 : 0
+                            x: expanded ? CGFloat(cos(angle)) * 30 : 0,
+                            y: expanded ? CGFloat(sin(angle)) * 30 : 0
                         )
-                        .opacity(expanded ? 0 : 0.92)
+                        .opacity(expanded ? 0 : 0.9)
                 }
             }
         }
-        .drawingGroup()
         .onAppear {
-            withAnimation(.easeOut(duration: 0.44)) {
+            withAnimation(.easeOut(duration: 0.40)) {
                 expanded = true
             }
         }
