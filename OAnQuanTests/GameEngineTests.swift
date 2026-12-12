@@ -155,37 +155,52 @@ final class GameEngineTests: XCTestCase {
         }
     }
 
-    func testGameEndsImmediatelyWhenSecondQuanPieceIsCaptured() {
-        // Luật chuẩn mặc định: Quan trái đã ăn từ trước nhưng có 2 dân rơi lẻ vào ô Quan trái.
-        // Khi Bottom ăn nốt Quan phải -> hết cả 2 quân Quan -> kết thúc ván ngay và ruộng nhà ai nhà nấy thu về!
+    func testGameEndsOnlyWhenBothQuansAreCompletelyEmpty() {
+        // Luật chuẩn truyền thống mặc định (endWhenBothQuansEmpty == true):
+        // 1) Nếu ăn hết 2 quân Quan lớn nhưng ô Quan trái vẫn còn 2 dân lẻ -> ván CHƯA kết thúc.
+        // 2) Khi ăn nốt 2 dân lẻ trong ô Quan trái -> cả 2 ô Quan trống sạch -> kết thúc ván, ruộng nhà ai nhà nấy thu về!
         let rules = GameRules.standard
-        XCTAssertFalse(rules.endWhenBothQuansEmpty)
+        XCTAssertTrue(rules.endWhenBothQuansEmpty)
 
         var state = BoardState.initial(rules: rules)
         for i in 0..<12 {
             state.pits[i].danCount = 0
             state.pits[i].hasQuan = false
         }
-        state.pits[Pit.leftQuanIndex].danCount = 2 // Dân rơi lẻ vào ô Quan trái đã mất Quan
+        state.pits[Pit.leftQuanIndex].danCount = 2 // Dân lẻ còn trong ô Quan trái
         state.pits[Pit.rightQuanIndex].hasQuan = true
         state.pits[Pit.rightQuanIndex].danCount = 3
         state.pits[2].danCount = 1 // Bottom bốc ô 2 đi sang phải (+1) -> thả ô 3 -> ô 4 trống -> ăn Quan phải (ô 5)!
-        state.pits[0].danCount = 4 // Ruộng còn lại nhà bottom
-        state.pits[8].danCount = 6 // Ruộng còn lại nhà top
+        state.pits[0].danCount = 4 // Ruộng nhà bottom
+        state.pits[8].danCount = 1 // Top sẽ bốc ô 8 đi sang trái (+1 -> thả ô 9 -> ô 10 trống -> ăn nốt ô Quan trái 11!)
+        state.pits[7].danCount = 5 // Ruộng nhà top
         state.bottomCapturedQuan = 1
         state.bottomCapturedDan = 20
-        state.topCapturedDan = 14 // Tổng ban đầu: 2+3+1+4+6 + 20+14 = 50 dân, 2 Quan = 70đ
+        state.topCapturedDan = 14 // Tổng: 2+3+1+4+1+5 + 20+14 = 50 dân, 2 Quan = 70đ
 
-        let result = GameEngine.executeMove(
+        let step1 = GameEngine.executeMove(
             GameMove(pitIndex: 2, direction: .counterClockwise),
             on: state,
             rules: rules
         )
+        XCTAssertFalse(step1.finalState.isGameOver, "Ô Quan trái vẫn còn 2 dân lẻ nên ván chưa được kết thúc")
+        XCTAssertEqual(step1.finalState.currentTurn, .top)
 
-        let final = result.finalState
-        XCTAssertTrue(final.isGameOver, "Hết 2 quân Quan lớn phải kết thúc ván ngay")
+        let step2 = GameEngine.executeMove(
+            GameMove(pitIndex: 8, direction: .counterClockwise),
+            on: step1.finalState,
+            rules: rules
+        )
+        let final = step2.finalState
+        XCTAssertTrue(final.isGameOver, "Cả 2 ô Quan đã trống sạch -> kết thúc ván và thu ruộng mỗi nhà")
+        XCTAssertTrue(final.areBothQuansEmpty)
         XCTAssertEqual(final.danOnSide(for: .bottom), 0)
         XCTAssertEqual(final.danOnSide(for: .top), 0)
+        // Kiểm tra ruộng nhà bottom (ô 0: 4 dân + ô 3: 1 dân = 5) thu về bottom; ruộng nhà top (ô 7: 5 + ô 9: 1 = 6) thu về top
+        XCTAssertEqual(final.bottomCapturedQuan, 2)
+        XCTAssertEqual(final.bottomCapturedDan, 20 + 3 + 4 + 1) // 28 dân -> 48đ
+        XCTAssertEqual(final.topCapturedQuan, 0)
+        XCTAssertEqual(final.topCapturedDan, 14 + 2 + 5 + 1) // 22 dân -> 22đ
         XCTAssertEqual(final.netScore(for: .bottom, rules: rules) + final.netScore(for: .top, rules: rules), 70)
     }
 

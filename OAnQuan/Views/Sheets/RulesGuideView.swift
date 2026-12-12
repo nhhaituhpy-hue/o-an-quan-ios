@@ -40,7 +40,7 @@ struct RulesGuideView: View {
             title: "4. Hết Quan thu ruộng & Vay quân sang ván sau",
             icon: "crown.fill",
             bullets: [
-                "Hết Quan kết thúc ván: Khi cả 2 quân Quan lớn đã bị ăn hết, ván chơi kết thúc ngay! Quân dân còn lại trên 5 ô ruộng nhà ai thì nhà nấy thu về giỏ (Hết quan, tàn dân, thu quân).",
+                "Hết Quan kết thúc ván: Khi cả 2 ô Quan đều trống sạch (hết cả 2 quân Quan lớn lẫn mọi quân dân lẻ trong 2 ô Quan), ván chơi kết thúc ngay! Quân dân còn lại trên 5 ô ruộng nhà ai thì nhà nấy thu về giỏ (Hết quan, tàn dân, thu quân).",
                 "Rải lại & Vay quân trong ván: Đến lượt mà 5 ô ruộng nhà mình đều trống, phải lấy 5 dân từ giỏ đặt mỗi ô 1 viên. Nếu không đủ thì mượn đối thủ và cuối ván trừ nợ trả lại.",
                 "Vay quân khi chơi tiếp sang ván sau: Mỗi nhà cần 25 quân dân (5 ô × 5 viên) để bày ruộng cho ván mới. Nếu tổng điểm ván trước dưới 25, bạn sẽ vay phần thiếu (25 − điểm) của đối thủ sang ván sau và phải trả lại khi tính điểm cuối ván sau!"
             ],

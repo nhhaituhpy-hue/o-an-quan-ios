@@ -15,16 +15,16 @@ struct GameRules: Codable, Equatable, Hashable, Sendable {
     /// Số quân dân tối thiểu trong ô Quan để được ăn khi bật `forbidEarlyQuanCapture`.
     var minDanToCaptureQuan: Int = 5
 
-    /// Kết thúc ngay khi cả 2 quân Quan lớn đã bị ăn (mặc định: false -> hết 2 viên Quan là thu ruộng kết thúc ván ngay).
-    /// Nếu bật `true`, ván chỉ kết thúc khi cả 2 ô Quan trống hẳn (không còn cả quân dân rơi vào).
-    var endWhenBothQuansEmpty: Bool = false
+    /// Chuẩn dân gian (mặc định: true): chỉ kết thúc ván khi cả 2 ô Quan đều trống sạch
+    /// (không còn cả 2 quân Quan lớn lẫn quân dân lẻ bên trong), rồi ruộng nhà ai nhà nấy thu về.
+    var endWhenBothQuansEmpty: Bool = true
 
     static let standard = GameRules(
         quanValue: 10,
         initialDanPerPit: 5,
         forbidEarlyQuanCapture: false,
         minDanToCaptureQuan: 5,
-        endWhenBothQuansEmpty: false
+        endWhenBothQuansEmpty: true
     )
 
     static let strictFolk = GameRules(
@@ -40,7 +40,7 @@ struct GameRules: Codable, Equatable, Hashable, Sendable {
         initialDanPerPit: 5,
         forbidEarlyQuanCapture: false,
         minDanToCaptureQuan: 5,
-        endWhenBothQuansEmpty: false
+        endWhenBothQuansEmpty: true
     )
 }
 

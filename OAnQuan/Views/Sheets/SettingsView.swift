@@ -42,14 +42,14 @@ struct SettingsView: View {
                         )
                     }
 
-                    Toggle("Đợi 2 ô Quan trống sạch cả quân dân mới hết ván", isOn: $settings.rules.endWhenBothQuansEmpty)
+                    Toggle("Cả 2 ô Quan trống sạch (hết cả Quan & dân lẻ) mới hết ván", isOn: $settings.rules.endWhenBothQuansEmpty)
                 } header: {
                     Text("Tùy chỉnh Luật Chơi")
                 } footer: {
                     if isInActiveGame {
                         Text("Thay đổi luật chơi sẽ áp dụng từ ván mới tiếp theo.")
                     } else {
-                        Text("Mặc định (Tắt): Hết 2 quân Quan lớn là kết thúc ván ngay và ruộng nhà ai nhà nấy thu về. Bật lên nếu muốn chơi đến khi cả quân dân lẻ trong 2 ô Quan cũng trống sạch.")
+                        Text("Chuẩn truyền thống (Mặc định bật): Chỉ kết thúc ván khi cả 2 ô Quan đều trống sạch, sau đó ruộng nhà ai nhà nấy thu về, không còn dân lẻ trong ô Quan.")
                     }
                 }
 
