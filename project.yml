@@ -1,0 +1,42 @@
+name: OAnQuan
+options:
+  bundleIdPrefix: com.oanquan
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: vi
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+targets:
+  OAnQuan:
+    type: application
+    platform: iOS
+    sources:
+      - path: OAnQuan
+        excludes:
+          - "**/*.md"
+    info:
+      path: OAnQuan/Resources/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.oanquan.game
+        PRODUCT_NAME: OAnQuan
+        INFOPLIST_FILE: OAnQuan/Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SUPPORTS_MACCATALYST: NO
+  OAnQuanTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: OAnQuanTests
+    dependencies:
+      - target: OAnQuan
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.oanquan.game.tests
+        GENERATE_INFOPLIST_FILE: YES

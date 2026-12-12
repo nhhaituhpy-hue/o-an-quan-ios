@@ -1,0 +1,84 @@
+import AVFoundation
+import Foundation
+
+/// Quản lý hiệu ứng âm thanh dân gian (tiếng sỏi cuội rải trên gỗ, gom quân, ăn Quan, đàn tranh ngũ cung).
+@MainActor
+final class SoundManager {
+    static let shared = SoundManager()
+
+    enum SoundEffect: String, CaseIterable {
+        case pickup = "stone_pickup"
+        case drop1 = "stone_drop_1"
+        case drop2 = "stone_drop_2"
+        case drop3 = "stone_drop_3"
+        case capture = "stone_capture"
+        case quanCapture = "quan_capture"
+        case refill = "scatter_refill"
+        case turnSwitch = "turn_switch"
+        case uiTap = "ui_tap"
+        case victory = "victory"
+        case defeat = "defeat"
+    }
+
+    var isEnabled: Bool = true
+
+    private var playerPools: [SoundEffect: [AVAudioPlayer]] = [:]
+    private var poolIndices: [SoundEffect: Int] = [:]
+    private var dropCycleIndex: Int = 0
+
+    private init() {
+        configureAudioSession()
+        preloadSounds()
+    }
+
+    private func configureAudioSession() {
+        #if os(iOS)
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            // Không chặn gameplay nếu hệ thống chưa cho kích hoạt audio session
+        }
+        #endif
+    }
+
+    private func preloadSounds() {
+        for effect in SoundEffect.allCases {
+            guard let url = Bundle.main.url(forResource: effect.rawValue, withExtension: "wav") else {
+                continue
+            }
+            // Tạo pool 3 player cho các âm lặp nhanh (rải sỏi) để không bị cắt tiếng
+            let poolSize = (effect == .drop1 || effect == .drop2 || effect == .drop3) ? 3 : 2
+            var players: [AVAudioPlayer] = []
+            for _ in 0..<poolSize {
+                if let player = try? AVAudioPlayer(contentsOf: url) {
+                    player.prepareToPlay()
+                    players.append(player)
+                }
+            }
+            if !players.isEmpty {
+                playerPools[effect] = players
+                poolIndices[effect] = 0
+            }
+        }
+    }
+
+    func play(_ effect: SoundEffect, volume: Float = 0.85) {
+        guard isEnabled, let players = playerPools[effect], !players.isEmpty else { return }
+        let idx = poolIndices[effect] ?? 0
+        let player = players[idx % players.count]
+        poolIndices[effect] = (idx + 1) % players.count
+
+        player.currentTime = 0
+        player.volume = volume
+        player.play()
+    }
+
+    /// Phát tiếng thả sỏi luân phiên 3 sắc thái cao độ để tạo cảm giác tự nhiên như sỏi thật.
+    func playStoneDrop() {
+        let drops: [SoundEffect] = [.drop1, .drop2, .drop3]
+        let chosen = drops[dropCycleIndex % drops.count]
+        dropCycleIndex += 1
+        play(chosen, volume: 0.78)
+    }
+}

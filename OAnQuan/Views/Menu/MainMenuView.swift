@@ -1,0 +1,286 @@
+import SwiftUI
+
+/// Màn hình chính trên nền sân đình làng quê Việt Nam ấm áp, chọn chế độ Đấu Máy (3 độ khó) hoặc Chơi 2 Người.
+struct MainMenuView: View {
+    @ObservedObject var settings: SettingsStore
+    let onStartGame: (GameMode) -> Void
+
+    @State private var showRules = false
+    @State private var showSettings = false
+    @State private var showDifficultyPicker = false
+
+    var body: some View {
+        ZStack {
+            // Ảnh nền sân đình làng quê Việt Nam
+            Image("bg_menu")
+                .resizable()
+                .scaledToFill()
+                .ignoresSafeArea()
+                .overlay(
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(0.30),
+                            Color.black.opacity(0.18),
+                            Color.black.opacity(0.55)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .ignoresSafeArea()
+                )
+
+            GeometryReader { geo in
+                let isCompactHeight = geo.size.height < 460
+
+                HStack(spacing: 24) {
+                    // Cột trái: Biển hiệu gỗ thư pháp "Ô ĂN QUAN" + họa tiết quân Quan & sỏi cuội
+                    VStack(alignment: .leading, spacing: isCompactHeight ? 10 : 16) {
+                        Spacer()
+
+                        HStack(spacing: 8) {
+                            Text("TRÒ CHƠI DÂN GIAN VIỆT NAM")
+                                .font(.system(size: isCompactHeight ? 11 : 12, weight: .bold, design: .serif))
+                                .tracking(2.0)
+                                .foregroundStyle(FolkTheme.brightGold)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .background(
+                                    Capsule()
+                                        .fill(FolkTheme.darkWood.opacity(0.82))
+                                        .overlay(Capsule().strokeBorder(FolkTheme.warmGold.opacity(0.7), lineWidth: 1))
+                                )
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Ô Ăn Quan")
+                                .font(.system(size: isCompactHeight ? 46 : 60, weight: .black, design: .serif))
+                                .foregroundStyle(
+                                    LinearGradient(
+                                        colors: [FolkTheme.brightGold, FolkTheme.parchment, FolkTheme.warmGold],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .shadow(color: FolkTheme.darkWood.opacity(0.9), radius: 2, x: 0, y: 3)
+                                .shadow(color: Color.black.opacity(0.65), radius: 14, x: 0, y: 8)
+
+                            Text("Bốc quân rải sỏi • Tính nước ăn Quan • Gìn giữ ký ức sân đình")
+                                .font(.system(size: isCompactHeight ? 13 : 15, weight: .medium, design: .serif))
+                                .foregroundStyle(FolkTheme.parchment.opacity(0.92))
+                                .shadow(color: Color.black.opacity(0.75), radius: 6, y: 2)
+                        }
+
+                        // Biểu trưng minh họa nhỏ quân Quan và cụm sỏi cuội
+                        HStack(spacing: 10) {
+                            QuanStoneView(size: isCompactHeight ? 28 : 34, isGlowing: true)
+                            HStack(spacing: -4) {
+                                DanPebbleView(seed: 1, size: 15)
+                                DanPebbleView(seed: 2, size: 16)
+                                DanPebbleView(seed: 3, size: 14)
+                                DanPebbleView(seed: 4, size: 15)
+                                DanPebbleView(seed: 5, size: 13)
+                            }
+                            Text("Luật hiện tại: Quan = \(settings.rules.quanValue) điểm")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(FolkTheme.parchment.opacity(0.85))
+                                .padding(.leading, 4)
+                        }
+                        .padding(.top, 4)
+
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    // Cột phải: Bảng chọn chế độ chơi (Gỗ sơn mài sang trọng)
+                    VStack(spacing: isCompactHeight ? 10 : 14) {
+                        if showDifficultyPicker {
+                            difficultyPanel(isCompact: isCompactHeight)
+                                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                        } else {
+                            mainButtonsPanel(isCompact: isCompactHeight)
+                                .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity))
+                        }
+                    }
+                    .frame(width: min(320, geo.size.width * 0.42))
+                    .padding(isCompactHeight ? 14 : 20)
+                    .background(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(FolkTheme.darkWood.opacity(0.84))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(FolkTheme.goldBorderGradient, lineWidth: 2)
+                            )
+                            .shadow(color: Color.black.opacity(0.55), radius: 20, y: 10)
+                    )
+                }
+                .padding(.horizontal, max(24, geo.size.width * 0.055))
+                .padding(.vertical, isCompactHeight ? 16 : 28)
+            }
+        }
+        .sheet(isPresented: $showRules) {
+            RulesGuideView()
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(settings: settings, isInActiveGame: false)
+        }
+        .statusBarHidden(true)
+    }
+
+    // MARK: - Panels
+
+    private func mainButtonsPanel(isCompact: Bool) -> some View {
+        VStack(spacing: isCompact ? 9 : 12) {
+            Button {
+                SoundManager.shared.play(.uiTap, volume: 0.7)
+                HapticManager.shared.tap()
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+                    showDifficultyPicker = true
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "cpu.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(FolkTheme.brightGold)
+                        .frame(width: 26)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Chơi với Máy")
+                            .font(.system(size: isCompact ? 15 : 17, weight: .bold, design: .serif))
+                            .foregroundStyle(FolkTheme.brightGold)
+                        Text("3 cấp độ • Hiện tại: \(settings.selectedDifficulty.title)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(FolkTheme.parchment.opacity(0.85))
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(FolkTheme.brightGold.opacity(0.8))
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, isCompact ? 11 : 14)
+            }
+            .buttonStyle(FolkActionButtonStyle(variant: .primaryRed))
+
+            Button {
+                SoundManager.shared.play(.uiTap, volume: 0.7)
+                HapticManager.shared.tap()
+                onStartGame(.twoPlayers)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "person.2.fill")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(FolkTheme.warmGold)
+                        .frame(width: 26)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Chơi 2 Người")
+                            .font(.system(size: isCompact ? 15 : 17, weight: .bold, design: .serif))
+                            .foregroundStyle(FolkTheme.parchment)
+                        Text("Cùng chơi trên một máy (bàn ngang)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(FolkTheme.parchment.opacity(0.75))
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(FolkTheme.warmGold.opacity(0.75))
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, isCompact ? 11 : 14)
+            }
+            .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
+
+            HStack(spacing: 10) {
+                Button {
+                    SoundManager.shared.play(.uiTap, volume: 0.65)
+                    showRules = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "book.closed.fill")
+                        Text("Luật chơi")
+                    }
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(FolkTheme.parchment)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, isCompact ? 9 : 11)
+                }
+                .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
+
+                Button {
+                    SoundManager.shared.play(.uiTap, volume: 0.65)
+                    showSettings = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "gearshape.fill")
+                        Text("Cài đặt")
+                    }
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(FolkTheme.parchment)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, isCompact ? 9 : 11)
+                }
+                .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
+            }
+        }
+    }
+
+    private func difficultyPanel(isCompact: Bool) -> some View {
+        VStack(spacing: isCompact ? 7 : 10) {
+            HStack {
+                Button {
+                    SoundManager.shared.play(.uiTap, volume: 0.6)
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        showDifficultyPicker = false
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left")
+                        Text("Quay lại")
+                    }
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(FolkTheme.warmGold)
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Text("Chọn trình độ Máy")
+                    .font(.system(size: 13, weight: .bold, design: .serif))
+                    .foregroundStyle(FolkTheme.parchment)
+            }
+            .padding(.bottom, 2)
+
+            ForEach(AIDifficulty.allCases) { level in
+                let isSelected = settings.selectedDifficulty == level
+                Button {
+                    SoundManager.shared.play(.uiTap, volume: 0.72)
+                    HapticManager.shared.tap()
+                    settings.selectedDifficulty = level
+                    onStartGame(.vsAI(level))
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: level.iconName)
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(isSelected ? FolkTheme.brightGold : FolkTheme.warmGold)
+                            .frame(width: 24)
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(level.title)
+                                .font(.system(size: isCompact ? 14 : 15, weight: .bold, design: .serif))
+                                .foregroundStyle(isSelected ? FolkTheme.brightGold : FolkTheme.parchment)
+                            Text(level.subtitle)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(FolkTheme.parchment.opacity(0.75))
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(FolkTheme.brightGold)
+                    }
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, isCompact ? 8 : 11)
+                }
+                .buttonStyle(FolkActionButtonStyle(variant: isSelected ? .primaryRed : .secondaryWood))
+            }
+        }
+    }
+}
