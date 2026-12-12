@@ -164,8 +164,8 @@ struct AIEngine: Sendable {
         let mySideDan = state.danOnSide(for: player)
         let oppSideDan = state.danOnSide(for: player.opponent)
 
-        let myActivePits = player.danPitIndices.filter { state.pits[$0].danCount > 0 }.count
-        let oppActivePits = player.opponent.danPitIndices.filter { state.pits[$0].danCount > 0 }.count
+        let myActivePits = state.ownedDanPitIndices(for: player).filter { state.pits[$0].danCount > 0 }.count
+        let oppActivePits = state.ownedDanPitIndices(for: player.opponent).filter { state.pits[$0].danCount > 0 }.count
 
         // Khi chỉ còn 1 ô Quan, quân trên sân của mình giá trị hơn vì sắp tàn cuộc
         let sideWeight = state.remainingQuansOnBoard <= 1 ? 6 : 2

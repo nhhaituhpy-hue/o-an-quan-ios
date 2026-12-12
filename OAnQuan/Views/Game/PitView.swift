@@ -12,6 +12,7 @@ struct DanPitView: View {
     let isEmptyHighlight: Bool
     let isCaptureHighlight: Bool
     let isPreviewStep: Bool
+    let soldOwnerTag: String?
     let hintDirection: MoveDirection?
     let onTap: () -> Void
     let onChooseDirection: (MoveDirection) -> Void
@@ -20,8 +21,9 @@ struct DanPitView: View {
     @State private var dragOffsetX: CGFloat = 0
     @State private var playablePulse: Bool = false
 
-    private var playerOwner: Player {
-        pit.owner ?? .bottom
+    /// Dùng hàng vật lý cố định (`homeSide`) cho hướng vuốt Trái/Phải trên màn hình kể cả khi ô đã đổi chủ!
+    private var rowGeometrySide: Player {
+        pit.homeSide ?? .bottom
     }
 
     private var visiblePebbleCount: Int {
@@ -121,25 +123,38 @@ struct DanPitView: View {
                     }
                 }
 
-                // Chấm sáng nhấp nháy nhẹ gợi ý hàng ô đi được của người chơi đang tới lượt
-                if isOwnedByActiveHuman && pit.danCount > 0 && !isSelected {
-                    VStack {
-                        HStack {
+                // Chấm sáng nhấp nháy nhẹ gợi ý hàng ô đi được & thẻ chủ sở hữu mới khi ô ruộng đã bị Cầm/Bán!
+                VStack {
+                    HStack(spacing: 4) {
+                        if isOwnedByActiveHuman && pit.danCount > 0 && !isSelected {
                             Circle()
                                 .fill(FolkTheme.brightGold.opacity(playablePulse ? 0.95 : 0.35))
                                 .frame(width: playablePulse ? 6.5 : 4.5, height: playablePulse ? 6.5 : 4.5)
                                 .shadow(color: FolkTheme.brightGold.opacity(playablePulse ? 0.8 : 0.1), radius: 4)
-                                .padding(6)
-                            Spacer()
                         }
-                        Spacer()
+                        Spacer(minLength: 2)
+                        if let soldTag = soldOwnerTag {
+                            Text(soldTag)
+                                .font(.system(size: 8.5, weight: .black, design: .rounded))
+                                .foregroundStyle(FolkTheme.brightGold)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(
+                                    Capsule()
+                                        .fill(pit.owner == .bottom ? FolkTheme.bambooGreen.opacity(0.92) : FolkTheme.lacquerRed.opacity(0.92))
+                                        .overlay(Capsule().strokeBorder(FolkTheme.brightGold.opacity(0.85), lineWidth: 0.8))
+                                )
+                        }
                     }
+                    .padding(.horizontal, 5)
+                    .padding(.top, 5)
+                    Spacer()
                 }
 
                 // Hai nút mũi tên chọn chiều rải khi ô đang được chọn (hoặc đang gợi ý)
                 if isSelected {
                     DirectionPickerOverlay(
-                        player: playerOwner,
+                        player: rowGeometrySide,
                         hintDirection: hintDirection,
                         dragOffsetX: dragOffsetX,
                         onPick: onChooseDirection
@@ -183,13 +198,16 @@ struct DanPitView: View {
         if isActiveStep { return FolkTheme.warmGold }
         if isPreviewStep { return FolkTheme.brightGold.opacity(0.75) }
         if isEmptyHighlight { return FolkTheme.warmGold.opacity(0.9) }
+        if soldOwnerTag != nil {
+            return pit.owner == .bottom ? FolkTheme.jadeGreen : FolkTheme.emberRed
+        }
         if isOwnedByActiveHuman && pit.danCount > 0 { return FolkTheme.warmGold.opacity(0.42) }
         return FolkTheme.warmGold.opacity(0.20)
     }
 
     private var borderWidth: CGFloat {
         if isSelected || isCaptureHighlight { return 2.6 }
-        if isActiveStep || isPreviewStep { return 2.0 }
+        if isActiveStep || isPreviewStep || soldOwnerTag != nil { return 2.0 }
         return 1.1
     }
 
@@ -200,7 +218,7 @@ struct DanPitView: View {
                 let dx = value.translation.width
                 dragOffsetX = max(-26, min(26, dx))
                 if abs(dx) >= 16 {
-                    let dir = MoveDirection.fromScreenSwipe(isRight: dx > 0, for: playerOwner)
+                    let dir = MoveDirection.fromScreenSwipe(isRight: dx > 0, for: rowGeometrySide)
                     onHoverSwipeDirection(dir)
                 } else {
                     onHoverSwipeDirection(nil)
@@ -216,7 +234,7 @@ struct DanPitView: View {
                 guard isOwnedByActiveHuman, pit.danCount > 0 else { return }
                 let dx = value.translation.width
                 if abs(dx) >= 24 {
-                    let dir = MoveDirection.fromScreenSwipe(isRight: dx > 0, for: playerOwner)
+                    let dir = MoveDirection.fromScreenSwipe(isRight: dx > 0, for: rowGeometrySide)
                     onChooseDirection(dir)
                 }
             }

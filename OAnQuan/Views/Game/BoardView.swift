@@ -106,6 +106,10 @@ struct BoardView: View {
                 let isSelected = viewModel.selectedPitIndex == idx
                 let hintDir = (viewModel.hintMove?.pitIndex == idx) ? viewModel.hintMove?.direction : nil
 
+                let soldTag: String? = (pit.isSoldToOpponent && pit.owner != nil)
+                    ? viewModel.shortOwnerTag(for: pit.owner!)
+                    : nil
+
                 DanPitView(
                     pit: pit,
                     isOwnedByActiveHuman: isOwnedByActiveHuman,
@@ -115,6 +119,7 @@ struct BoardView: View {
                     isEmptyHighlight: viewModel.highlightedEmptyPitIndex == idx,
                     isCaptureHighlight: viewModel.highlightedCapturePitIndex == idx,
                     isPreviewStep: viewModel.previewPitIndices.contains(idx),
+                    soldOwnerTag: soldTag,
                     hintDirection: hintDir,
                     onTap: {
                         viewModel.tapPit(idx)

@@ -171,12 +171,13 @@ final class GameEngineTests: XCTestCase {
         state.pits[Pit.rightQuanIndex].hasQuan = true
         state.pits[Pit.rightQuanIndex].danCount = 3
         state.pits[2].danCount = 1 // Bottom bốc ô 2 đi sang phải (+1) -> thả ô 3 -> ô 4 trống -> ăn Quan phải (ô 5)!
+        state.pits[6].danCount = 1 // Chặn không cho ăn kép sang ô 7
         state.pits[0].danCount = 4 // Ruộng nhà bottom
-        state.pits[8].danCount = 1 // Top sẽ bốc ô 8 đi sang trái (+1 -> thả ô 9 -> ô 10 trống -> ăn nốt ô Quan trái 11!)
-        state.pits[7].danCount = 5 // Ruộng nhà top
+        state.pits[8].danCount = 1 // Top bốc ô 8 đi sang trái (+1 -> thả ô 9 -> ô 10 trống -> ăn nốt ô Quan trái 11!)
+        state.pits[7].danCount = 4 // Ruộng nhà top
         state.bottomCapturedQuan = 1
         state.bottomCapturedDan = 20
-        state.topCapturedDan = 14 // Tổng: 2+3+1+4+1+5 + 20+14 = 50 dân, 2 Quan = 70đ
+        state.topCapturedDan = 14 // Tổng: 2+3+1+1+4+1+4 + 20+14 = 50 dân, 2 Quan = 70đ
 
         let step1 = GameEngine.executeMove(
             GameMove(pitIndex: 2, direction: .counterClockwise),
@@ -196,35 +197,92 @@ final class GameEngineTests: XCTestCase {
         XCTAssertTrue(final.areBothQuansEmpty)
         XCTAssertEqual(final.danOnSide(for: .bottom), 0)
         XCTAssertEqual(final.danOnSide(for: .top), 0)
-        // Kiểm tra ruộng nhà bottom (ô 0: 4 dân + ô 3: 1 dân = 5) thu về bottom; ruộng nhà top (ô 7: 5 + ô 9: 1 = 6) thu về top
+        // Ruộng bottom còn ô 0 (4) + ô 3 (1) = 5; ruộng top còn ô 6 (1) + ô 7 (4) + ô 9 (1) = 6
         XCTAssertEqual(final.bottomCapturedQuan, 2)
-        XCTAssertEqual(final.bottomCapturedDan, 20 + 3 + 4 + 1) // 28 dân -> 48đ
+        XCTAssertEqual(final.bottomCapturedDan, 20 + 3 + 5) // 28 dân -> 48đ
         XCTAssertEqual(final.topCapturedQuan, 0)
-        XCTAssertEqual(final.topCapturedDan, 14 + 2 + 5 + 1) // 22 dân -> 22đ
+        XCTAssertEqual(final.topCapturedDan, 14 + 2 + 6) // 22 dân -> 22đ
         XCTAssertEqual(final.netScore(for: .bottom, rules: rules) + final.netScore(for: .top, rules: rules), 70)
     }
 
-    func testNextRoundCarryOverDebtCalculation() {
+    func testSellLandPitsAndPlayFromBoughtPit() {
         let rules = GameRules.standard
         var finished = BoardState.initial(rules: rules)
         finished.bottomCapturedQuan = 2
-        finished.bottomCapturedDan = 32 // 52 điểm
-        finished.topCapturedDan = 18    // 18 điểm (< 25 -> thiếu 7 quân xếp ruộng!)
+        finished.bottomCapturedDan = 37 // 57 điểm
+        finished.topCapturedDan = 13    // 13 điểm (cần 25 -> thiếu 12 dân -> bán 2 ô ruộng + nợ lẻ 2 dân!)
         finished.isGameOver = true
         finished.winner = .bottom
 
-        let carry = finished.nextRoundCarryOverDebt(rules: rules)
-        XCTAssertEqual(carry.bottomDebt, 0)
-        XCTAssertEqual(carry.topDebt, 7)
+        let settlement = finished.computeNextRoundSettlement(rules: rules)
+        XCTAssertFalse(settlement.isMatchOver)
+        XCTAssertEqual(settlement.bottomOwnedCount, 7)
+        XCTAssertEqual(settlement.topOwnedCount, 3)
+        XCTAssertEqual(settlement.netPitsTransferredToBottom, 2)
+        XCTAssertEqual(settlement.carriedTopDebt, 2)
+        XCTAssertEqual(settlement.carriedBottomDebt, 0)
 
+        // Sang Ván 2: Bottom sở hữu 7 ô (gồm 2 ô vừa mua bên hàng trên: ô 6 và ô 7)
         let round2 = BoardState.initial(
             rules: rules,
-            startingPlayer: .top,
-            carriedBottomDebt: carry.bottomDebt,
-            carriedTopDebt: carry.topDebt
+            startingPlayer: .bottom,
+            carriedBottomDebt: settlement.carriedBottomDebt,
+            carriedTopDebt: settlement.carriedTopDebt,
+            pitOwners: settlement.nextPitOwners
         )
-        XCTAssertEqual(round2.topDebtToBottom, 7)
-        XCTAssertEqual(round2.netScore(for: .bottom, rules: rules), 7)
-        XCTAssertEqual(round2.netScore(for: .top, rules: rules), -7)
+        XCTAssertEqual(round2.ownedPitCount(for: .bottom), 7)
+        XCTAssertEqual(round2.ownedPitCount(for: .top), 3)
+        XCTAssertTrue(round2.pits[6].isSoldToOpponent)
+        XCTAssertTrue(round2.ownsPit(6, by: .bottom))
+
+        // Bottom phải có 14 nước đi hợp lệ (7 ô × 2 chiều) và bốc đi được từ ô 6 vừa mua!
+        XCTAssertEqual(GameEngine.validMoves(for: round2).count, 14)
+        let moveFromBoughtPit = GameEngine.executeMove(
+            GameMove(pitIndex: 6, direction: .counterClockwise),
+            on: round2,
+            rules: rules
+        )
+        XCTAssertGreaterThan(moveFromBoughtPit.steps.count, 0)
+        XCTAssertEqual(moveFromBoughtPit.finalState.currentTurn, .top)
+    }
+
+    func testRedeemPawnedLandWhenWinning() {
+        let rules = GameRules.standard
+        var owners: [Int: Player] = [:]
+        for i in 0...4 { owners[i] = .bottom }
+        for i in 6...10 { owners[i] = .top }
+        owners[6] = .bottom
+        owners[7] = .bottom // Top đang bị cầm 2 ô (còn 3 ô)
+
+        var state = BoardState.initial(rules: rules, pitOwners: owners)
+        state.topCapturedQuan = 1
+        state.topCapturedDan = 30    // 40 điểm (thắng ván!)
+        state.bottomCapturedQuan = 1
+        state.bottomCapturedDan = 20 // 30 điểm (đang có 7 ô cần 35 -> thiếu 5 -> trả lại 1 ô!)
+        state.isGameOver = true
+        state.winner = .top
+
+        let settlement = state.computeNextRoundSettlement(rules: rules)
+        XCTAssertFalse(settlement.isMatchOver)
+        XCTAssertEqual(settlement.topOwnedCount, 4)
+        XCTAssertEqual(settlement.bottomOwnedCount, 6)
+        XCTAssertEqual(settlement.netPitsTransferredToBottom, -1)
+    }
+
+    func testMatchBankruptcyWhenLosingAllPitsOrDebtAtLeast25() {
+        let rules = GameRules.standard
+        var finished = BoardState.initial(rules: rules)
+        finished.bottomCapturedQuan = 2
+        finished.bottomCapturedDan = 50 // 70 điểm
+        finished.topCapturedDan = 0     // 0 điểm (thiếu đúng 25 dân -> mất sạch 5 ô ruộng!)
+        finished.isGameOver = true
+        finished.winner = .bottom
+
+        let settlement = finished.computeNextRoundSettlement(rules: rules)
+        XCTAssertTrue(settlement.isMatchOver)
+        XCTAssertEqual(settlement.matchWinner, .bottom)
+        XCTAssertEqual(settlement.bottomOwnedCount, 10)
+        XCTAssertEqual(settlement.topOwnedCount, 0)
+        XCTAssertNotNil(settlement.bankruptcyReason)
     }
 }

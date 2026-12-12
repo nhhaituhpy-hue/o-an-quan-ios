@@ -9,6 +9,7 @@ struct PlayerBasketView: View {
     let capturedDan: Int
     let debtOwed: Int
     let netScore: Int
+    let ownedPitCount: Int
     let roundsWon: Int
     let isCurrentTurn: Bool
     let isThinking: Bool
@@ -58,6 +59,17 @@ struct PlayerBasketView: View {
                             .font(.system(size: 13, weight: .bold, design: .serif))
                             .foregroundStyle(isCurrentTurn ? FolkTheme.brightGold : FolkTheme.parchment)
                             .lineLimit(1)
+
+                        if ownedPitCount != 5 {
+                            Text("\(ownedPitCount) ruộng")
+                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(ownedPitCount > 5 ? FolkTheme.brightGold : Color(red: 1.0, green: 0.78, blue: 0.65))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1.5)
+                                .background(
+                                    Capsule().fill(ownedPitCount > 5 ? FolkTheme.bambooGreen.opacity(0.85) : FolkTheme.lacquerRed.opacity(0.85))
+                                )
+                        }
 
                         if roundsWon > 0 {
                             Text("★ \(roundsWon) ván")

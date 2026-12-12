@@ -185,15 +185,30 @@ final class GameViewModel: ObservableObject {
 
     func canSelectPit(_ index: Int) -> Bool {
         guard isHumanTurn else { return false }
-        return boardState.currentTurn.ownsPit(index) && boardState.pits[index].danCount > 0
+        return boardState.ownsPit(index, by: boardState.currentTurn) && boardState.pits[index].danCount > 0
     }
 
     func playerName(for player: Player) -> String {
         player.defaultName(for: mode)
     }
 
+    func shortOwnerTag(for player: Player) -> String {
+        switch (player, mode) {
+        case (.bottom, .vsAI): return "Ruộng Bạn"
+        case (.top, .vsAI): return "Ruộng Máy"
+        case (.bottom, .twoPlayers): return "Ruộng P1"
+        case (.top, .twoPlayers): return "Ruộng P2"
+        }
+    }
+
     func score(for player: Player) -> Int {
         boardState.netScore(for: player, rules: rules)
+    }
+
+    /// Kết quả quyết toán Bán/Chuộc ruộng & kiểm tra Thua chung cuộc khi kết thúc ván.
+    var currentRoundSettlement: RoundLandSettlement? {
+        guard boardState.isGameOver else { return nil }
+        return boardState.computeNextRoundSettlement(rules: rules)
     }
 
     // MARK: - User Interactions
@@ -228,7 +243,7 @@ final class GameViewModel: ObservableObject {
 
     func commitMove(pitIndex: Int, direction: MoveDirection) {
         guard isHumanTurn,
-              boardState.currentTurn.ownsPit(pitIndex),
+              boardState.ownsPit(pitIndex, by: boardState.currentTurn),
               boardState.pits[pitIndex].danCount > 0 else { return }
 
         selectedPitIndex = nil
@@ -261,9 +276,10 @@ final class GameViewModel: ObservableObject {
                 self.hintMove = move
                 self.selectedPitIndex = move.pitIndex
                 self.hoveredSwipeDirection = move.direction
+                let rowSide = currentBoard.pits[move.pitIndex].homeSide ?? currentBoard.currentTurn
                 self.showCallout(
                     title: "Gợi ý nước đi",
-                    subtitle: "Rải \(move.direction.vietnameseLabel(for: currentBoard.currentTurn).lowercased())",
+                    subtitle: "Rải \(move.direction.vietnameseLabel(for: rowSide).lowercased())",
                     style: .neutral,
                     anchorPitIndex: move.pitIndex,
                     duration: 2.2
@@ -313,16 +329,23 @@ final class GameViewModel: ObservableObject {
         announceTurn(for: .bottom)
     }
 
-    /// Sang ván tiếp theo theo luật truyền thống: bên nào dưới 25 điểm (không đủ 5×5 quân xếp ruộng)
-    /// sẽ vay số quân còn thiếu của đối thủ và mang khoản nợ đó sang ván sau!
+    /// Sang ván tiếp theo theo luật truyền thống "Hết quan, tàn dân, thu quân, bán ruộng":
+    /// - Áp dụng chuyển nhượng ô ruộng (bán/cầm hoặc chuộc lại ruộng) và khoản nợ lẻ (< 5 dân).
+    /// - Nếu đã có người thắng chung cuộc (đối thủ mất hết 5 ô hoặc nợ ≥ 25 dân), đặt lại trận mới.
     func startNextRoundWithBorrowing() {
-        let carry = boardState.nextRoundCarryOverDebt(rules: rules)
+        let settlement = boardState.computeNextRoundSettlement(rules: rules)
+        if settlement.isMatchOver {
+            restartGame()
+            return
+        }
+
         let previousWinner = boardState.winner
+        let prevBottomOwned = boardState.ownedPitCount(for: .bottom)
         cancelAllRunningWork()
 
         self.rules = settings.rules
         self.roundNumber += 1
-        // Người thua ván trước (hoặc đổi luân phiên) được đi trước ở ván mới cho cân bằng
+
         let starter: Player
         if case .vsAI = mode {
             starter = .bottom
@@ -335,8 +358,9 @@ final class GameViewModel: ObservableObject {
         self.boardState = BoardState.initial(
             rules: self.rules,
             startingPlayer: starter,
-            carriedBottomDebt: carry.bottomDebt,
-            carriedTopDebt: carry.topDebt
+            carriedBottomDebt: settlement.carriedBottomDebt,
+            carriedTopDebt: settlement.carriedTopDebt,
+            pitOwners: settlement.nextPitOwners
         )
         self.undoStack.removeAll()
         self.canUndo = false
@@ -349,21 +373,43 @@ final class GameViewModel: ObservableObject {
         SoundManager.shared.play(.refill, volume: 0.85)
         HapticManager.shared.tap()
 
-        if carry.bottomDebt > 0 {
+        let delta = settlement.netPitsTransferredToBottom
+        if delta > 0 {
+            let isRedeem = prevBottomOwned < 5 && settlement.bottomOwnedCount <= 5
+            let actionTitle = isRedeem
+                ? "Ván \(roundNumber) • Chuộc lại \(delta) ô ruộng!"
+                : "Ván \(roundNumber) • Mua thêm \(delta) ô ruộng!"
+            let debtNote = settlement.carriedTopDebt > 0 ? " • \(playerName(for: .top)) nợ lẻ \(settlement.carriedTopDebt) dân" : ""
             showCallout(
-                title: "Ván \(roundNumber) • Vay \(carry.bottomDebt) quân",
-                subtitle: "\(playerName(for: .bottom)) thiếu quân xếp ruộng, vay \(carry.bottomDebt) dân sang ván mới",
+                title: actionTitle,
+                subtitle: "Ruộng hiện tại: \(playerName(for: .bottom)) \(settlement.bottomOwnedCount) ô – \(playerName(for: .top)) \(settlement.topOwnedCount) ô\(debtNote)",
                 style: .refill,
                 anchorPitIndex: nil,
-                duration: 2.6
+                duration: 2.8
             )
-        } else if carry.topDebt > 0 {
+        } else if delta < 0 {
+            let soldCount = abs(delta)
+            let isRedeem = prevBottomOwned > 5 && settlement.topOwnedCount <= 5
+            let actionTitle = isRedeem
+                ? "Ván \(roundNumber) • \(playerName(for: .top)) chuộc \(soldCount) ô!"
+                : "Ván \(roundNumber) • Cầm/Bán \(soldCount) ô ruộng!"
+            let debtNote = settlement.carriedBottomDebt > 0 ? " • \(playerName(for: .bottom)) nợ lẻ \(settlement.carriedBottomDebt) dân" : ""
             showCallout(
-                title: "Ván \(roundNumber) • Vay \(carry.topDebt) quân",
-                subtitle: "\(playerName(for: .top)) thiếu quân xếp ruộng, vay \(carry.topDebt) dân sang ván mới",
+                title: actionTitle,
+                subtitle: "Ruộng hiện tại: \(playerName(for: .bottom)) \(settlement.bottomOwnedCount) ô – \(playerName(for: .top)) \(settlement.topOwnedCount) ô\(debtNote)",
+                style: .warning,
+                anchorPitIndex: nil,
+                duration: 2.8
+            )
+        } else if settlement.carriedBottomDebt > 0 || settlement.carriedTopDebt > 0 {
+            let debtor = settlement.carriedBottomDebt > 0 ? playerName(for: .bottom) : playerName(for: .top)
+            let amt = max(settlement.carriedBottomDebt, settlement.carriedTopDebt)
+            showCallout(
+                title: "Ván \(roundNumber) • Vay lẻ \(amt) dân",
+                subtitle: "\(debtor) mang khoản nợ lẻ \(amt) dân sang ván mới",
                 style: .refill,
                 anchorPitIndex: nil,
-                duration: 2.6
+                duration: 2.4
             )
         } else {
             announceTurn(for: starter)
@@ -381,7 +427,8 @@ final class GameViewModel: ObservableObject {
                 rules: rules,
                 startingPlayer: boardState.currentTurn,
                 carriedBottomDebt: boardState.bottomDebtToTop,
-                carriedTopDebt: boardState.topDebtToBottom
+                carriedTopDebt: boardState.topDebtToBottom,
+                pitOwners: boardState.currentPitOwnersMap
             )
         }
     }
@@ -647,10 +694,11 @@ final class GameViewModel: ObservableObject {
                 if Task.isCancelled { return }
 
             case let .refill(player, fromOwnDan, borrowedDan, placedPits):
-                let title = borrowedDan > 0 ? "Rải lại • Vay \(borrowedDan) quân!" : "Hết dân • Rải lại 5 quân"
+                let refillCount = placedPits.count
+                let title = borrowedDan > 0 ? "Rải lại • Vay \(borrowedDan) quân!" : "Hết dân • Rải lại \(refillCount) quân"
                 let subtitle = borrowedDan > 0
                     ? "\(playerName(for: player)) lấy \(fromOwnDan) dân và mượn đối thủ \(borrowedDan) dân"
-                    : "\(playerName(for: player)) lấy 5 dân từ giỏ rải vào 5 ô ruộng"
+                    : "\(playerName(for: player)) lấy \(refillCount) dân từ giỏ rải vào \(refillCount) ô ruộng"
 
                 showCallout(
                     title: title,
@@ -852,7 +900,10 @@ final class GameViewModel: ObservableObject {
             userWon = true
         }
 
-        if let winner = finalState.winner {
+        let settlement = finalState.computeNextRoundSettlement(rules: rules)
+        if let grandWinner = settlement.matchWinner {
+            statusBannerText = "🏆 \(playerName(for: grandWinner)) ĐẠI THẮNG CHUNG CUỘC!"
+        } else if let winner = finalState.winner {
             statusBannerText = "\(playerName(for: winner)) chiến thắng Ván \(roundNumber)!"
         } else {
             statusBannerText = "Hòa nhau ở Ván \(roundNumber)!"

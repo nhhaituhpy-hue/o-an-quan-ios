@@ -1,80 +1,120 @@
 import SwiftUI
 
 /// Bảng tổng kết ván đấu dạng cuộn giấy sắc phong dân gian:
-/// - Hiển thị chi tiết số Quan, số Dân (đã gồm quân thu từ ruộng mỗi nhà), quyết toán nợ vay, tổng điểm ròng.
-/// - Hiển thị rõ luật vay quân khi chơi tiếp sang ván sau (bên dưới 25 điểm vay phần thiếu sang ván kế tiếp).
+/// - Hiển thị chi tiết Quan, Dân (đã gồm quân thu từ ruộng mỗi nhà), quyết toán nợ vay, tổng điểm ròng.
+/// - Hiển thị rõ quyết toán **Bán / Cầm / Chuộc ruộng** cho ván kế tiếp và phát hiện **Thắng/Thua chung cuộc** khi mất sạch 5 ô ruộng hoặc nợ ≥ 25 dân!
 struct GameOverOverlayView: View {
     @ObservedObject var viewModel: GameViewModel
     let onReturnHome: () -> Void
 
     private var state: BoardState { viewModel.boardState }
     private var rules: GameRules { viewModel.rules }
+    private var settlement: RoundLandSettlement {
+        state.computeNextRoundSettlement(rules: rules)
+    }
 
     private var headlineText: String {
+        if let grandWinner = settlement.matchWinner {
+            if case .vsAI = viewModel.mode {
+                return grandWinner == .bottom ? "ĐẠI THẮNG CHUNG CUỘC!" : "THUA CHUNG CUỘC!"
+            }
+            return "\(viewModel.playerName(for: grandWinner).uppercased()) THẮNG CHUNG CUỘC!"
+        }
         if let winner = state.winner {
             if case .vsAI = viewModel.mode {
                 return winner == .bottom ? "CHIẾN THẮNG VÁN \(viewModel.roundNumber)!" : "MÁY THẮNG VÁN \(viewModel.roundNumber)!"
             }
-            return "\(viewModel.playerName(for: winner).uppercased()) THẮNG!"
+            return "\(viewModel.playerName(for: winner).uppercased()) THẮNG VÁN \(viewModel.roundNumber)!"
         }
         return "HÒA NHAU VÁN \(viewModel.roundNumber)!"
     }
 
     private var subtitleText: String {
+        if let reason = settlement.bankruptcyReason {
+            return reason
+        }
         if let winner = state.winner {
             let diff = abs(state.netScore(for: .bottom, rules: rules) - state.netScore(for: .top, rules: rules))
-            return "Hết 2 Quan • Ruộng nhà ai nhà nấy thu • Hơn \(diff) điểm sau \(state.turnCount) lượt"
+            return "Hết 2 ô Quan • Ruộng ai nấy thu • Hơn \(diff) điểm sau \(state.turnCount) lượt"
         }
-        return "Hết 2 Quan • Bất phân thắng bại sau \(state.turnCount) lượt"
+        return "Hết 2 ô Quan • Bất phân thắng bại sau \(state.turnCount) lượt"
     }
 
-    private var nextRoundDebtNote: String {
-        let required = rules.initialDanPerPit * 5
-        let carry = state.nextRoundCarryOverDebt(rules: rules)
-        if carry.bottomDebt > 0 {
-            return "Sang Ván \(viewModel.roundNumber + 1): \(viewModel.playerName(for: .bottom)) thiếu \(carry.bottomDebt) dân để xếp đủ \(required) quân ruộng → vay đối thủ \(carry.bottomDebt) quân."
-        } else if carry.topDebt > 0 {
-            return "Sang Ván \(viewModel.roundNumber + 1): \(viewModel.playerName(for: .top)) thiếu \(carry.topDebt) dân để xếp đủ \(required) quân ruộng → vay đối thủ \(carry.topDebt) quân."
-        } else {
-            return "Sang Ván \(viewModel.roundNumber + 1): Cả hai bên đều đủ tối thiểu \(required) điểm xếp ruộng (không ai phải vay quân)."
+    private var landSettlementNote: String {
+        if let grandWinner = settlement.matchWinner {
+            return "🏆 \(viewModel.playerName(for: grandWinner)) thu trọn toàn bộ 10/10 ô ruộng sau \(viewModel.roundNumber) ván đấu!"
         }
+
+        let bName = viewModel.playerName(for: .bottom)
+        let tName = viewModel.playerName(for: .top)
+        let delta = settlement.netPitsTransferredToBottom
+        let prevBottomOwned = state.ownedPitCount(for: .bottom)
+
+        var parts: [String] = []
+        if delta > 0 {
+            if prevBottomOwned < 5 && settlement.bottomOwnedCount <= 5 {
+                parts.append("\(bName) chuộc lại \(delta) ô ruộng")
+            } else {
+                parts.append("\(tName) cầm/bán \(delta) ô ruộng cho \(bName)")
+            }
+        } else if delta < 0 {
+            let count = abs(delta)
+            if prevBottomOwned > 5 && settlement.topOwnedCount <= 5 {
+                parts.append("\(tName) chuộc lại \(count) ô ruộng")
+            } else {
+                parts.append("\(bName) cầm/bán \(count) ô ruộng cho \(tName)")
+            }
+        } else {
+            parts.append("Giữ nguyên số ô ruộng hiện tại")
+        }
+
+        parts.append("Sang Ván \(viewModel.roundNumber + 1): \(bName) \(settlement.bottomOwnedCount) ô – \(tName) \(settlement.topOwnedCount) ô")
+
+        if settlement.carriedBottomDebt > 0 {
+            parts.append("\(bName) nợ lẻ \(settlement.carriedBottomDebt) dân")
+        } else if settlement.carriedTopDebt > 0 {
+            parts.append("\(tName) nợ lẻ \(settlement.carriedTopDebt) dân")
+        }
+
+        return parts.joined(separator: " • ") + "."
     }
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.64)
+            Color.black.opacity(0.66)
                 .ignoresSafeArea()
 
             VStack(spacing: 12) {
                 // Tiêu đề sắc phong
                 VStack(spacing: 4) {
                     HStack(spacing: 8) {
-                        Image(systemName: state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill")
+                        Image(systemName: settlement.isMatchOver ? "trophy.fill" : (state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill"))
                             .foregroundStyle(FolkTheme.lacquerRed)
                         Text(headlineText)
-                            .font(.system(size: 22, weight: .black, design: .serif))
+                            .font(.system(size: settlement.isMatchOver ? 23 : 21, weight: .black, design: .serif))
                             .foregroundStyle(FolkTheme.lacquerRed)
-                        Image(systemName: state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill")
+                            .multilineTextAlignment(.center)
+                        Image(systemName: settlement.isMatchOver ? "trophy.fill" : (state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill"))
                             .foregroundStyle(FolkTheme.lacquerRed)
                     }
                     Text(subtitleText)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(FolkTheme.subtleInk)
                         .multilineTextAlignment(.center)
                 }
 
                 // Bảng chi tiết điểm 2 bên
                 HStack(spacing: 12) {
-                    scoreCard(for: .bottom)
-                    scoreCard(for: .top)
+                    scoreCard(for: .bottom, nextOwnedPits: settlement.bottomOwnedCount)
+                    scoreCard(for: .top, nextOwnedPits: settlement.topOwnedCount)
                 }
 
-                // Ghi chú luật vay quân khi tiếp tục ván sau
+                // Hộp quyết toán Cầm / Bán / Chuộc ruộng
                 HStack(spacing: 8) {
-                    Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                        .font(.system(size: 15))
+                    Image(systemName: settlement.isMatchOver ? "flag.checkered.2.crossed" : "map.fill")
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(FolkTheme.lacquerRed)
-                    Text(nextRoundDebtNote)
+                    Text(landSettlementNote)
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(FolkTheme.inkBrown)
                         .fixedSize(horizontal: false, vertical: true)
@@ -84,14 +124,17 @@ struct GameOverOverlayView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(FolkTheme.warmGold.opacity(0.18))
+                        .fill(settlement.isMatchOver ? FolkTheme.lacquerRed.opacity(0.14) : FolkTheme.warmGold.opacity(0.18))
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(FolkTheme.warmGold.opacity(0.55), lineWidth: 1)
+                                .strokeBorder(
+                                    settlement.isMatchOver ? FolkTheme.lacquerRed.opacity(0.55) : FolkTheme.warmGold.opacity(0.55),
+                                    lineWidth: 1.1
+                                )
                         )
                 )
 
-                // Nút hành động: Về Menu | Chơi mới từ đầu | Ván tiếp (Giữ nợ vay)
+                // Nút hành động
                 HStack(spacing: 10) {
                     Button {
                         SoundManager.shared.play(.uiTap, volume: 0.65)
@@ -108,38 +151,54 @@ struct GameOverOverlayView: View {
                     }
                     .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
 
-                    Button {
-                        viewModel.restartGame()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.counterclockwise")
-                            Text("Chơi mới từ đầu")
+                    if settlement.isMatchOver {
+                        Button {
+                            viewModel.restartGame()
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.counterclockwise")
+                                Text("Đấu trận mới (Reset 5–5 ruộng)")
+                            }
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(FolkTheme.brightGold)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 10)
                         }
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(FolkTheme.parchment)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 10)
-                    }
-                    .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
+                        .buttonStyle(FolkActionButtonStyle(variant: .primaryRed))
+                    } else {
+                        Button {
+                            viewModel.restartGame()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "arrow.counterclockwise")
+                                Text("Đấu mới từ đầu")
+                            }
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(FolkTheme.parchment)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                        }
+                        .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
 
-                    Button {
-                        viewModel.startNextRoundWithBorrowing()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "play.fill")
-                            Text("Ván \(viewModel.roundNumber + 1) (Giữ nợ vay)")
+                        Button {
+                            viewModel.startNextRoundWithBorrowing()
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "play.fill")
+                                Text("Ván \(viewModel.roundNumber + 1) (Bán/Chuộc ruộng)")
+                            }
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(FolkTheme.brightGold)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
                         }
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(FolkTheme.brightGold)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
+                        .buttonStyle(FolkActionButtonStyle(variant: .primaryRed))
                     }
-                    .buttonStyle(FolkActionButtonStyle(variant: .primaryRed))
                 }
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 18)
-            .frame(maxWidth: 590)
+            .frame(maxWidth: 600)
             .background(
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(FolkTheme.parchmentGradient)
@@ -158,8 +217,8 @@ struct GameOverOverlayView: View {
         }
     }
 
-    private func scoreCard(for player: Player) -> some View {
-        let isWinner = state.winner == player
+    private func scoreCard(for player: Player, nextOwnedPits: Int) -> some View {
+        let isWinner = (settlement.matchWinner ?? state.winner) == player
         let quanCount = state.capturedQuan(for: player)
         let danCount = state.capturedDan(for: player)
         let debtOut = state.debtOwed(by: player)
@@ -196,13 +255,18 @@ struct GameOverOverlayView: View {
                 if debtIn > 0 {
                     detailRow("Thu nợ cho vay", "+\(debtIn) điểm", accent: FolkTheme.bambooGreen)
                 }
+                detailRow(
+                    "Ruộng sau ván",
+                    "\(nextOwnedPits) / 10 ô",
+                    accent: nextOwnedPits == 0 ? FolkTheme.lacquerRed : (nextOwnedPits > 5 ? FolkTheme.bambooGreen : FolkTheme.inkBrown)
+                )
             }
 
             Divider().overlay(FolkTheme.warmGold.opacity(0.5))
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("\(finalScore)")
-                    .font(.system(size: 26, weight: .black, design: .rounded))
+                    .font(.system(size: 25, weight: .black, design: .rounded))
                     .foregroundStyle(isWinner ? FolkTheme.lacquerRed : FolkTheme.inkBrown)
                 Text("điểm")
                     .font(.system(size: 11, weight: .semibold))

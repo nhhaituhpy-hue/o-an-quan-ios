@@ -7,12 +7,12 @@ struct GameEngine: Sendable {
         (index + step + 12) % 12
     }
 
-    /// Danh sách toàn bộ nước đi hợp lệ của người chơi đang tới lượt.
+    /// Danh sách toàn bộ nước đi hợp lệ của người chơi đang tới lượt (bao gồm cả ô ruộng đã mua từ đối phương).
     static func validMoves(for state: BoardState) -> [GameMove] {
         guard !state.isGameOver else { return [] }
         var moves: [GameMove] = []
-        moves.reserveCapacity(10)
-        for pitIndex in state.currentTurn.danPitIndices {
+        moves.reserveCapacity(16)
+        for pitIndex in state.ownedDanPitIndices(for: state.currentTurn) {
             if state.pits[pitIndex].danCount > 0 {
                 moves.append(GameMove(pitIndex: pitIndex, direction: .clockwise))
                 moves.append(GameMove(pitIndex: pitIndex, direction: .counterClockwise))
@@ -38,7 +38,7 @@ struct GameEngine: Sendable {
         recordSteps: Bool = true
     ) -> MoveExecutionResult {
         guard !state.isGameOver,
-              state.currentTurn.ownsPit(move.pitIndex),
+              state.ownsPit(move.pitIndex, by: state.currentTurn),
               state.pits[move.pitIndex].danCount > 0 else {
             return MoveExecutionResult(
                 move: move,
@@ -195,7 +195,7 @@ struct GameEngine: Sendable {
 
     /// Dự đoán nhanh ô rơi của lượt rải đầu tiên (phục vụ hiệu ứng gợi ý trực quan).
     static func previewFirstSowPath(for move: GameMove, on state: BoardState) -> [Int] {
-        guard state.currentTurn.ownsPit(move.pitIndex) else { return [] }
+        guard state.ownsPit(move.pitIndex, by: state.currentTurn) else { return [] }
         let stones = state.pits[move.pitIndex].danCount
         guard stones > 0 else { return [] }
 
@@ -301,7 +301,10 @@ struct GameEngine: Sendable {
         steps: inout [MoveStep],
         recordSteps: Bool
     ) -> Bool {
-        let required = 5
+        let ownedPits = state.ownedDanPitIndices(for: player)
+        let required = ownedPits.count
+        guard required > 0 else { return false }
+
         let ownAvailable = state.capturedDan(for: player)
         let fromOwn = min(required, ownAvailable)
         state.removeDan(fromOwn, from: player)
@@ -317,7 +320,7 @@ struct GameEngine: Sendable {
         let totalPlaced = fromOwn + borrowed
         guard totalPlaced > 0 else { return false }
 
-        let targetPits = Array(player.danPitIndices.prefix(totalPlaced))
+        let targetPits = Array(ownedPits.prefix(totalPlaced))
         for pitIndex in targetPits {
             state.pits[pitIndex].danCount += 1
         }
@@ -340,10 +343,10 @@ struct GameEngine: Sendable {
         steps: inout [MoveStep],
         recordSteps: Bool
     ) {
-        // Ruộng nhà ai nhà nấy thu về: hàng dưới (0...4) về .bottom, hàng trên (6...10) về .top
+        // Ruộng của ai người nấy thu về (tính theo quyền sở hữu hiện tại, gồm cả ô ruộng đã mua từ đối phương!)
         var bottomRemaining = 0
         var bottomPitIndices: [Int] = []
-        for idx in Player.bottom.danPitIndices {
+        for idx in state.ownedDanPitIndices(for: .bottom) {
             let count = state.pits[idx].danCount
             if count > 0 {
                 bottomRemaining += count
@@ -354,7 +357,7 @@ struct GameEngine: Sendable {
 
         var topRemaining = 0
         var topPitIndices: [Int] = []
-        for idx in Player.top.danPitIndices {
+        for idx in state.ownedDanPitIndices(for: .top) {
             let count = state.pits[idx].danCount
             if count > 0 {
                 topRemaining += count
