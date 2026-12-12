@@ -126,7 +126,8 @@ struct QuanStoneView: View {
     }
 }
 
-/// Tạo vị trí phân bố tự nhiên (nhưng cố định theo chỉ số ô & thứ tự viên) để sỏi không bị nhảy loạn khi cập nhật số lượng.
+/// Tạo vị trí phân bố tự nhiên và CỐ ĐỊNH theo `stoneIndex` (không phụ thuộc tổng số viên trong ô),
+/// nhờ đó các viên sỏi cũ nằm im tuyệt đối, không bị giật/xô lệch mỗi khi thả thêm 1 viên mới!
 enum StoneClusterLayout {
     static func offset(
         for stoneIndex: Int,
@@ -135,15 +136,27 @@ enum StoneClusterLayout {
         maxRadiusX: CGFloat,
         maxRadiusY: CGFloat
     ) -> CGPoint {
-        if totalVisible <= 1 {
+        if stoneIndex == 0 && totalVisible == 1 {
             return .zero
         }
-        // Xoắn ốc góc vàng (Golden Angle) pha chút lệch ngẫu nhiên tất định tạo cụm sỏi nằm tự nhiên
         let goldenAngle = 2.399963229728653
         let hash = Double(abs((pitSeed * 97 + stoneIndex * 53) % 100)) / 100.0
         let angle = Double(stoneIndex) * goldenAngle + Double(pitSeed) * 0.7
-        let normalizedR = sqrt(Double(stoneIndex + 1) / Double(max(totalVisible, 2)))
-        let jitter = 0.84 + hash * 0.28
+
+        // Vòng trong dần ra vòng ngoài theo đúng chỉ số viên (cố định tuyệt đối!)
+        let normalizedR: Double
+        switch stoneIndex {
+        case 0:
+            normalizedR = 0.16
+        case 1...4:
+            normalizedR = 0.42 + Double(stoneIndex - 1) * 0.06
+        case 5...10:
+            normalizedR = 0.66 + Double(stoneIndex - 5) * 0.04
+        default:
+            normalizedR = min(0.96, 0.86 + Double(stoneIndex - 11) * 0.018)
+        }
+
+        let jitter = 0.90 + hash * 0.18
         let rx = maxRadiusX * CGFloat(normalizedR * jitter)
         let ry = maxRadiusY * CGFloat(normalizedR * jitter)
         return CGPoint(

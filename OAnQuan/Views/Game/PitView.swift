@@ -86,7 +86,7 @@ struct DanPitView: View {
                         .frame(width: minDim * 0.42, height: minDim * 0.42)
                 }
 
-                // Cụm sỏi cuội tự nhiên (nhấc bổng nhẹ lên khi người chơi chạm chọn để bốc!)
+                // Cụm sỏi cuội tự nhiên (nhấc bổng nhẹ lên khi người chơi chạm chọn để bốc; không giật khi thả thêm viên!)
                 ZStack {
                     ForEach(0..<visiblePebbleCount, id: \.self) { i in
                         let pt = StoneClusterLayout.offset(
@@ -106,8 +106,7 @@ struct DanPitView: View {
                     y: isSelected ? -6 : 0
                 )
                 .shadow(color: isSelected ? Color.black.opacity(0.45) : .clear, radius: 5, y: 6)
-                .animation(.spring(response: 0.24, dampingFraction: 0.7), value: isSelected)
-                .animation(.spring(response: 0.22, dampingFraction: 0.72), value: pit.danCount)
+                .animation(.spring(response: 0.24, dampingFraction: 0.72), value: isSelected)
 
                 // Huy hiệu số quân dân góc dưới phải rõ nét để dễ đếm chiến thuật
                 VStack {
@@ -177,8 +176,6 @@ struct DanPitView: View {
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
             }
-            .scaleEffect(isImpactStep ? 1.06 : 1.0)
-            .animation(.spring(response: 0.18, dampingFraction: 0.55), value: isImpactStep)
             .contentShape(Rectangle())
             .onTapGesture {
                 onTap()
@@ -371,7 +368,7 @@ struct QuanPitView: View {
                         .frame(width: minDim * 0.4, height: minDim * 0.4)
                 }
 
-                // Các quân dân rơi vào ô Quan (xếp phía dưới / vòng quanh quân Quan)
+                // Các quân dân rơi vào ô Quan (vị trí cố định không giật khi thả thêm viên)
                 ZStack {
                     ForEach(0..<visibleDanCount, id: \.self) { i in
                         let pt = StoneClusterLayout.offset(
@@ -385,7 +382,6 @@ struct QuanPitView: View {
                             .offset(x: pt.x + (isLeftSide ? 5 : -5), y: pt.y + (pit.hasQuan ? 14 : 0))
                     }
                 }
-                .animation(.spring(response: 0.24, dampingFraction: 0.72), value: pit.danCount)
 
                 // Quân Quan hổ phách lớn nổi bật
                 if pit.hasQuan {
@@ -427,8 +423,6 @@ struct QuanPitView: View {
                     .offset(x: isLeftSide ? 4 : -4)
                 }
             }
-            .scaleEffect(isImpactStep ? 1.05 : 1.0)
-            .animation(.spring(response: 0.18, dampingFraction: 0.55), value: isImpactStep)
             .reportBoardAnchor(.pit(pit.index))
         }
     }

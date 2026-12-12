@@ -557,26 +557,17 @@ final class GameViewModel: ObservableObject {
                 try? await sleepSeconds(0.46 * mult())
                 if Task.isCancelled { return }
 
-            case let .drop(player, _, toPitIndex, remainingInHand):
-                // Nhịp rải chậm rãi, mượt mà để thấy rõ tay di chuyển -> viên sỏi rơi xuống hốc gỗ -> nảy nhẹ & tỏa bụi
-                let glideDur = max(0.12, 0.21 * mult())
-                let fallDur = max(0.11, 0.19 * mult())
-                let settleDur = max(0.05, 0.09 * mult())
+            case let .drop(player, fromPitIndex, toPitIndex, remainingInHand):
+                // Nhịp lướt tay LIỀN MẠCH không phanh dừng ở từng ô:
+                // Tay lướt đều sang ô kế tiếp, đồng thời viên sỏi thả vòng cung tự nhiên rơi thẳng xuống hốc gỗ!
+                let stepDur = max(0.15, 0.30 * mult())
+                let isLastStoneInHand = (remainingInHand == 0)
 
-                // 1) Nắm tay lướt êm sang phía trên ô đích
-                withAnimation(.easeInOut(duration: glideDur)) {
-                    floatingHand = FloatingHandState(
-                        pitIndex: toPitIndex,
-                        stonesRemaining: remainingInHand + 1,
-                        player: player,
-                        isPickingUp: false
-                    )
-                }
-                try? await sleepSeconds(glideDur * 0.78)
-                if Task.isCancelled { return }
-
-                // 2) Viên sỏi tách khỏi tay rơi thẳng xuống tâm hốc gỗ
-                withAnimation(.easeOut(duration: 0.12)) {
+                // 1) Tay lướt liền mạch (.linear giữa chừng để không bị khựng, .easeOut ở viên cuối)
+                let handAnim: Animation = isLastStoneInHand
+                    ? .easeOut(duration: stepDur)
+                    : .linear(duration: stepDur)
+                withAnimation(handAnim) {
                     floatingHand = FloatingHandState(
                         pitIndex: toPitIndex,
                         stonesRemaining: remainingInHand,
@@ -585,34 +576,41 @@ final class GameViewModel: ObservableObject {
                     )
                 }
 
+                // 2) Viên sỏi tách ra từ vị trí tay bay theo cung mượt mà xuống tâm ô đích
                 if let toPt = pitCenters[toPitIndex] {
+                    let fromPt = pitCenters[fromPitIndex] ?? toPt
+                    let releasePt = CGPoint(
+                        x: fromPt.x * 0.35 + toPt.x * 0.65,
+                        y: fromPt.y * 0.35 + toPt.y * 0.65 - 38
+                    )
                     spawnFlyingStone(
-                        from: CGPoint(x: toPt.x, y: toPt.y - 36),
+                        from: releasePt,
                         to: toPt,
                         isQuan: false,
                         seed: toPitIndex * 17 + remainingInHand,
                         delay: 0,
-                        duration: fallDur,
-                        arcHeight: 8,
+                        duration: stepDur * 0.92,
+                        arcHeight: 16,
                         style: .handDrop
                     )
                 }
 
-                try? await sleepSeconds(fallDur * 0.88)
+                // Chờ đúng 1 nhịp liền mạch duy nhất (không dừng 3 nhịp ngắt quãng như trước!)
+                try? await sleepSeconds(stepDur * 0.92)
                 if Task.isCancelled { return }
 
-                // 3) Sỏi chạm đáy hốc gỗ -> cộng viên, nảy nhẹ hốc gỗ, gợn sóng + tia bụi gỗ, tiếng sỏi lách cách!
+                // 3) Sỏi chạm đáy hốc gỗ -> cập nhật gọn 1 lần (không kích hoạt spring layout lại cả cụm sỏi)
                 activePitIndex = toPitIndex
-                impactPitIndex = toPitIndex
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) {
-                    boardState.pits[toPitIndex].danCount += 1
-                }
+                boardState.pits[toPitIndex].danCount += 1
                 triggerRipple(at: toPitIndex, color: FolkTheme.warmGold, withSparks: true)
                 SoundManager.shared.playStoneDrop()
                 HapticManager.shared.stoneDrop()
 
-                try? await sleepSeconds(settleDur)
-                impactPitIndex = nil
+                if isLastStoneInHand {
+                    try? await sleepSeconds(0.08 * mult())
+                } else {
+                    try? await sleepSeconds(stepDur * 0.08)
+                }
                 if Task.isCancelled { return }
 
             case let .capture(player, emptyPitIndex, targetPitIndex, capturedDan, capturedQuan, pointsEarned, comboIndex):
@@ -1059,7 +1057,7 @@ final class GameViewModel: ObservableObject {
         )
         flyingStones.append(item)
 
-        let cleanupDelay = delay + duration + 0.14
+        let cleanupDelay = delay + duration + 0.02
         Task { [weak self] in
             try? await self?.sleepSeconds(cleanupDelay)
             await MainActor.run {

@@ -130,43 +130,52 @@ private struct FloatingHandBadge: View {
     }
 }
 
-/// Viên sỏi hoặc quân Quan bay theo quỹ đạo mượt mà tùy theo từng loại hiệu ứng.
+/// Modifier dùng `AnimatableModifier` thực thụ để nội suy quỹ đạo parabol + độ phóng mượt mà 60/120fps trên GPU.
+private struct ParabolicFlightModifier: AnimatableModifier {
+    var progress: CGFloat
+    let from: CGPoint
+    let to: CGPoint
+    let arcHeight: CGFloat
+    let style: FlyingStoneItem.MotionStyle
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let t = progress
+        let x = from.x + (to.x - from.x) * t
+        let linearY = from.y + (to.y - from.y) * t
+        let arcOffset = -4 * arcHeight * t * (1 - t)
+
+        let scale: CGFloat = {
+            switch style {
+            case .handDrop:
+                return 1.24 - 0.24 * t
+            case .captureSweep:
+                return 1.0 + 0.34 * sin(t * .pi)
+            case .quanSweep:
+                return 1.15 + 0.62 * sin(t * .pi)
+            case .refillScatter:
+                return 0.95 + 0.26 * sin(t * .pi)
+            }
+        }()
+
+        content
+            .scaleEffect(scale)
+            .position(x: x, y: linearY + arcOffset)
+    }
+}
+
+/// Viên sỏi hoặc quân Quan bay theo quỹ đạo parabol mượt mà 120fps.
 private struct FlyingStoneParticleView: View {
     let item: FlyingStoneItem
     @State private var progress: CGFloat = 0
     @State private var isVisible: Bool = false
 
     var body: some View {
-        let t = progress
-        let x = item.fromPoint.x + (item.toPoint.x - item.fromPoint.x) * t
-        let linearY = item.fromPoint.y + (item.toPoint.y - item.fromPoint.y) * t
-        let arcOffset: CGFloat = {
-            switch item.style {
-            case .handDrop:
-                // Rơi nhanh dần theo trọng lực từ tay xuống tâm ô
-                return -4 * item.arcHeight * t * (1 - t)
-            case .captureSweep, .quanSweep, .refillScatter:
-                return -4 * item.arcHeight * t * (1 - t)
-            }
-        }()
-
-        let scale: CGFloat = {
-            switch item.style {
-            case .handDrop:
-                // Nhỏ dần nhẹ từ trên cao hạ xuống mặt hốc gỗ
-                return 1.28 - 0.28 * t
-            case .captureSweep:
-                return 1.0 + 0.35 * sin(t * .pi)
-            case .quanSweep:
-                // Quân Quan phóng to uy nghi giữa không trung rồi hạ vào giỏ!
-                return 1.15 + 0.65 * sin(t * .pi)
-            case .refillScatter:
-                return 0.95 + 0.28 * sin(t * .pi)
-            }
-        }()
-
         ZStack {
-            // Đuôi ánh sáng vàng khi gom ăn / ăn Quan
             if item.style == .quanSweep {
                 Circle()
                     .fill(
@@ -180,7 +189,7 @@ private struct FlyingStoneParticleView: View {
                     .frame(width: 68, height: 68)
             } else if item.style == .captureSweep {
                 Circle()
-                    .fill(FolkTheme.brightGold.opacity(0.38))
+                    .fill(FolkTheme.brightGold.opacity(0.35))
                     .frame(width: 24, height: 24)
                     .blur(radius: 3)
             }
@@ -191,24 +200,39 @@ private struct FlyingStoneParticleView: View {
                 DanPebbleView(seed: item.colorSeed, size: item.style == .handDrop ? 16 : 15)
             }
         }
-        .scaleEffect(scale)
         .opacity(isVisible ? 1 : 0)
-        .position(x: x, y: linearY + arcOffset)
+        .modifier(
+            ParabolicFlightModifier(
+                progress: progress,
+                from: item.fromPoint,
+                to: item.toPoint,
+                arcHeight: item.arcHeight,
+                style: item.style
+            )
+        )
         .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + item.delay) {
+            let anim: Animation = (item.style == .handDrop)
+                ? .easeIn(duration: item.duration)
+                : .easeInOut(duration: item.duration)
+
+            if item.delay <= 0.001 {
                 isVisible = true
-                let anim: Animation = (item.style == .handDrop)
-                    ? .easeIn(duration: item.duration)
-                    : .easeInOut(duration: item.duration)
                 withAnimation(anim) {
                     progress = 1.0
+                }
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + item.delay) {
+                    isVisible = true
+                    withAnimation(anim) {
+                        progress = 1.0
+                    }
                 }
             }
         }
     }
 }
 
-/// Vòng gợn sóng + 6 tia bụi vàng bật ra khi viên sỏi rơi chạm đáy hốc gỗ.
+/// Vòng gợn sóng + 6 tia bụi vàng thuần GPU (`scaleEffect` + `opacity`, tuyệt đối không đổi `frame`/`lineWidth` gây khựng).
 private struct RippleRingView: View {
     let color: Color
     let withSparks: Bool
@@ -217,26 +241,29 @@ private struct RippleRingView: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(color, lineWidth: expanded ? 0.5 : 3.0)
-                .frame(width: expanded ? 72 : 16, height: expanded ? 72 : 16)
-                .opacity(expanded ? 0 : 0.92)
+                .stroke(color, lineWidth: 2.6)
+                .frame(width: 28, height: 28)
+                .scaleEffect(expanded ? 2.5 : 0.55)
+                .opacity(expanded ? 0 : 0.88)
 
             if withSparks {
                 ForEach(0..<6, id: \.self) { i in
                     let angle = Double(i) * (.pi / 3.0) + 0.25
                     Circle()
                         .fill(FolkTheme.brightGold)
-                        .frame(width: expanded ? 2 : 5, height: expanded ? 2 : 5)
+                        .frame(width: 4.5, height: 4.5)
+                        .scaleEffect(expanded ? 0.35 : 1.0)
                         .offset(
-                            x: expanded ? CGFloat(cos(angle)) * 34 : 0,
-                            y: expanded ? CGFloat(sin(angle)) * 34 : 0
+                            x: expanded ? CGFloat(cos(angle)) * 32 : 0,
+                            y: expanded ? CGFloat(sin(angle)) * 32 : 0
                         )
-                        .opacity(expanded ? 0 : 0.95)
+                        .opacity(expanded ? 0 : 0.92)
                 }
             }
         }
+        .drawingGroup()
         .onAppear {
-            withAnimation(.easeOut(duration: 0.52)) {
+            withAnimation(.easeOut(duration: 0.44)) {
                 expanded = true
             }
         }
