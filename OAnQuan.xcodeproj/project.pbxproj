@@ -24,6 +24,7 @@
 		22301CD606B0B5BAA42833C9 /* AnimationOverlayView.swift in AppSources */ = {isa = PBXBuildFile; fileRef = A4989EAF98484FF21575B3D5 /* AnimationOverlayView.swift */; };
 		848270066DA27EA7FC4391DB /* BoardCoordinateSpace.swift in AppSources */ = {isa = PBXBuildFile; fileRef = 74023EEB1B69B3E9736ECCF7 /* BoardCoordinateSpace.swift */; };
 		53F50C427C6619B303E726DB /* BoardView.swift in AppSources */ = {isa = PBXBuildFile; fileRef = EE8ADD589CF37D822831AA54 /* BoardView.swift */; };
+		29A492A3BBA47211B4B5BBB9 /* FolkDialogOverlay.swift in AppSources */ = {isa = PBXBuildFile; fileRef = F1FC3D89332913EF472619F4 /* FolkDialogOverlay.swift */; };
 		791D593FD4D6E014ADA4D200 /* GameOverOverlayView.swift in AppSources */ = {isa = PBXBuildFile; fileRef = 1083EEC604CDD270FC12D65E /* GameOverOverlayView.swift */; };
 		385A6369D5F1A83F6537787D /* GameView.swift in AppSources */ = {isa = PBXBuildFile; fileRef = 13C78671BCBD5C904FEF1A14 /* GameView.swift */; };
 		FBEDBD119E32D71F96BDFF73 /* PitView.swift in AppSources */ = {isa = PBXBuildFile; fileRef = 95A3BE099E0F636D40989848 /* PitView.swift */; };
@@ -76,6 +77,7 @@
 		A4989EAF98484FF21575B3D5 /* AnimationOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnimationOverlayView.swift"; sourceTree = "<group>"; };
 		74023EEB1B69B3E9736ECCF7 /* BoardCoordinateSpace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardCoordinateSpace.swift"; sourceTree = "<group>"; };
 		EE8ADD589CF37D822831AA54 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoardView.swift"; sourceTree = "<group>"; };
+		F1FC3D89332913EF472619F4 /* FolkDialogOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FolkDialogOverlay.swift"; sourceTree = "<group>"; };
 		1083EEC604CDD270FC12D65E /* GameOverOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GameOverOverlayView.swift"; sourceTree = "<group>"; };
 		13C78671BCBD5C904FEF1A14 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GameView.swift"; sourceTree = "<group>"; };
 		95A3BE099E0F636D40989848 /* PitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PitView.swift"; sourceTree = "<group>"; };
@@ -263,6 +265,7 @@
 				A4989EAF98484FF21575B3D5 /* AnimationOverlayView.swift */,
 				74023EEB1B69B3E9736ECCF7 /* BoardCoordinateSpace.swift */,
 				EE8ADD589CF37D822831AA54 /* BoardView.swift */,
+				F1FC3D89332913EF472619F4 /* FolkDialogOverlay.swift */,
 				1083EEC604CDD270FC12D65E /* GameOverOverlayView.swift */,
 				13C78671BCBD5C904FEF1A14 /* GameView.swift */,
 				95A3BE099E0F636D40989848 /* PitView.swift */,
@@ -433,6 +436,7 @@
 				22301CD606B0B5BAA42833C9 /* AnimationOverlayView.swift */,
 				848270066DA27EA7FC4391DB /* BoardCoordinateSpace.swift */,
 				53F50C427C6619B303E726DB /* BoardView.swift */,
+				29A492A3BBA47211B4B5BBB9 /* FolkDialogOverlay.swift */,
 				791D593FD4D6E014ADA4D200 /* GameOverOverlayView.swift */,
 				385A6369D5F1A83F6537787D /* GameView.swift */,
 				FBEDBD119E32D71F96BDFF73 /* PitView.swift */,

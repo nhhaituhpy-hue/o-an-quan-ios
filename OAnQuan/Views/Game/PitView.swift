@@ -19,7 +19,6 @@ struct DanPitView: View {
     let onHoverSwipeDirection: (MoveDirection?) -> Void
 
     @State private var dragOffsetX: CGFloat = 0
-    @State private var playablePulse: Bool = false
 
     /// Dùng hàng vật lý cố định (`homeSide`) cho hướng vuốt Trái/Phải trên màn hình kể cả khi ô đã đổi chủ!
     private var rowGeometrySide: Player {
@@ -133,14 +132,14 @@ struct DanPitView: View {
                         )
                 }
 
-                // Chấm sáng nhấp nháy gợi ý ô đi được & dải nhãn nổi bật chủ mới khi ô ruộng đã đổi chủ!
+                // Chấm sáng gợi ý ô đi được & dải nhãn nổi bật chủ mới khi ô ruộng đã đổi chủ!
                 VStack {
                     HStack(spacing: 4) {
                         if isOwnedByActiveHuman && pit.danCount > 0 && !isSelected {
                             Circle()
-                                .fill(FolkTheme.brightGold.opacity(playablePulse ? 0.98 : 0.35))
-                                .frame(width: playablePulse ? 7.5 : 5.0, height: playablePulse ? 7.5 : 5.0)
-                                .shadow(color: FolkTheme.brightGold.opacity(playablePulse ? 0.9 : 0.1), radius: 5)
+                                .fill(FolkTheme.brightGold)
+                                .frame(width: 6.5, height: 6.5)
+                                .shadow(color: FolkTheme.brightGold.opacity(0.75), radius: 3)
                         }
                         Spacer(minLength: 2)
                         if let soldTag = soldOwnerTag {
@@ -185,25 +184,6 @@ struct DanPitView: View {
                 onTap()
             }
             .gesture(swipeGesture)
-            .onAppear {
-                if isOwnedByActiveHuman && pit.danCount > 0 {
-                    withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
-                        playablePulse = true
-                    }
-                }
-            }
-            .onChange(of: isOwnedByActiveHuman) { active in
-                if active && pit.danCount > 0 {
-                    playablePulse = false
-                    withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
-                        playablePulse = true
-                    }
-                } else {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        playablePulse = false
-                    }
-                }
-            }
             .reportBoardAnchor(.pit(pit.index))
         }
     }

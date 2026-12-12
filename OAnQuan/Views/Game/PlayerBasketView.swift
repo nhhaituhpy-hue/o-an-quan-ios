@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Giỏ tre / bát gỗ hiển thị thông tin, quân Quan đã ăn, số Dân đã gom, nợ vay, tổng điểm
-/// và hiệu ứng NHẤP NHÁY NHẮC LƯỢT nổi bật khi đến lượt Người chơi 1 hoặc Người chơi 2.
+/// và hiệu ứng NHẤP NHÁY NHẮC LƯỢT mượt mà 100% trên GPU (chỉ biến thiên opacity, không gây giật lag layout).
 struct PlayerBasketView: View {
     let player: Player
     let name: String
@@ -17,7 +17,6 @@ struct PlayerBasketView: View {
     let isRotatedForFaceToFace: Bool
     var onEditName: (() -> Void)? = nil
 
-    @State private var turnBlink = false
     @State private var basketBounce = false
 
     var body: some View {
@@ -26,9 +25,11 @@ struct PlayerBasketView: View {
             HStack(spacing: 8) {
                 ZStack {
                     if isCurrentTurn {
-                        Circle()
-                            .fill(FolkTheme.brightGold.opacity(turnBlink ? 0.55 : 0.14))
-                            .frame(width: turnBlink ? 38 : 30, height: turnBlink ? 38 : 30)
+                        OpacityPulseView {
+                            Circle()
+                                .fill(FolkTheme.brightGold.opacity(0.45))
+                                .frame(width: 34, height: 34)
+                        }
                     }
 
                     Circle()
@@ -38,7 +39,7 @@ struct PlayerBasketView: View {
                             Circle()
                                 .strokeBorder(
                                     isCurrentTurn ? FolkTheme.brightGold : FolkTheme.warmGold.opacity(0.45),
-                                    lineWidth: isCurrentTurn ? 2.0 : 1.0
+                                    lineWidth: isCurrentTurn ? 1.8 : 1.0
                                 )
                         )
 
@@ -65,8 +66,9 @@ struct PlayerBasketView: View {
                                         .lineLimit(1)
                                     Image(systemName: "pencil.circle.fill")
                                         .font(.system(size: 12))
-                                        .foregroundStyle(FolkTheme.warmGold.opacity(0.8))
+                                        .foregroundStyle(FolkTheme.warmGold.opacity(0.85))
                                 }
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Đổi tên \(name)")
@@ -99,13 +101,13 @@ struct PlayerBasketView: View {
                     }
 
                     if isCurrentTurn {
-                        // Nhãn nhấp nháy báo rõ đang tới lượt ai!
+                        // Nhãn nhấp nháy 100% GPU opacity báo rõ đang tới lượt ai!
                         HStack(spacing: 5) {
-                            Circle()
-                                .fill(FolkTheme.brightGold)
-                                .frame(width: 7, height: 7)
-                                .opacity(turnBlink ? 1.0 : 0.25)
-                                .scaleEffect(turnBlink ? 1.25 : 0.85)
+                            OpacityPulseView(minOpacity: 0.25) {
+                                Circle()
+                                    .fill(FolkTheme.lacquerRed)
+                                    .frame(width: 7, height: 7)
+                            }
                             Text(isThinking ? "MÁY ĐANG TÍNH..." : "ĐẾN LƯỢT!")
                                 .font(.system(size: 10, weight: .black, design: .rounded))
                                 .tracking(0.6)
@@ -113,11 +115,7 @@ struct PlayerBasketView: View {
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
-                        .background(
-                            Capsule()
-                                .fill(turnBlink ? FolkTheme.brightGold : FolkTheme.warmGold)
-                        )
-                        .shadow(color: FolkTheme.brightGold.opacity(turnBlink ? 0.7 : 0.2), radius: 6)
+                        .background(Capsule().fill(FolkTheme.brightGold))
                     } else {
                         Text("Đang chờ lượt")
                             .font(.system(size: 10, weight: .medium))
@@ -173,7 +171,7 @@ struct PlayerBasketView: View {
                         .background(Capsule().fill(FolkTheme.lacquerRed.opacity(0.88)))
                 }
             }
-            .scaleEffect(basketBounce ? 1.12 : 1.0)
+            .scaleEffect(basketBounce ? 1.10 : 1.0)
             .reportBoardAnchor(player == .bottom ? .bottomBasket : .topBasket)
 
             // Tổng điểm ròng nổi bật
@@ -189,7 +187,7 @@ struct PlayerBasketView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .scaleEffect(basketBounce ? 1.14 : 1.0)
+            .scaleEffect(basketBounce ? 1.12 : 1.0)
             .background(
                 Capsule()
                     .fill(Color.black.opacity(0.42))
@@ -205,55 +203,56 @@ struct PlayerBasketView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(FolkTheme.darkWood.opacity(isCurrentTurn ? 0.94 : 0.72))
-                .overlay(
-                    // Viền sáng nhấp nháy quanh khung người chơi đang tới lượt
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(
-                            isCurrentTurn
-                                ? FolkTheme.goldBorderGradient
-                                : LinearGradient(colors: [FolkTheme.warmGold.opacity(0.28)], startPoint: .top, endPoint: .bottom),
-                            lineWidth: isCurrentTurn ? (turnBlink ? 2.6 : 1.6) : 1.0
-                        )
-                )
-                .shadow(
-                    color: isCurrentTurn
-                        ? FolkTheme.brightGold.opacity(turnBlink ? 0.58 : 0.16)
-                        : Color.black.opacity(0.35),
-                    radius: isCurrentTurn ? (turnBlink ? 12 : 5) : 6,
-                    y: isCurrentTurn ? 0 : 3
-                )
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(FolkTheme.darkWood.opacity(isCurrentTurn ? 0.94 : 0.72))
+
+                // Viền cố định
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        isCurrentTurn
+                            ? FolkTheme.goldBorderGradient
+                            : LinearGradient(colors: [FolkTheme.warmGold.opacity(0.28)], startPoint: .top, endPoint: .bottom),
+                        lineWidth: isCurrentTurn ? 2.0 : 1.0
+                    )
+
+                // Lớp viền nhấp nháy thuần GPU opacity (không đổi frame/layout!)
+                if isCurrentTurn {
+                    OpacityPulseView(minOpacity: 0.15) {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(FolkTheme.brightGold, lineWidth: 2.6)
+                    }
+                }
+            }
         )
+        .shadow(color: Color.black.opacity(0.35), radius: 5, y: 2)
         .rotationEffect(isRotatedForFaceToFace ? .degrees(180) : .zero)
-        .onAppear {
-            updateBlinkAnimation()
-        }
-        .onChange(of: isCurrentTurn) { _ in
-            updateBlinkAnimation()
-        }
         .onChange(of: receivePulseToken) { _ in
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.48)) {
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.50)) {
                 basketBounce = true
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) {
-                withAnimation(.easeOut(duration: 0.25)) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                withAnimation(.easeOut(duration: 0.22)) {
                     basketBounce = false
                 }
             }
         }
     }
+}
 
-    private func updateBlinkAnimation() {
-        if isCurrentTurn {
-            turnBlink = false
-            withAnimation(.easeInOut(duration: 0.72).repeatForever(autoreverses: true)) {
-                turnBlink = true
+/// Hiệu ứng nhấp nháy nhẹ nhàng thuần GPU (chỉ thay đổi `opacity`, hoàn toàn không gây tính lại layout).
+private struct OpacityPulseView<Content: View>: View {
+    var minOpacity: Double = 0.2
+    @ViewBuilder let content: () -> Content
+    @State private var bright = false
+
+    var body: some View {
+        content()
+            .opacity(bright ? 1.0 : minOpacity)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true)) {
+                    bright = true
+                }
             }
-        } else {
-            withAnimation(.easeOut(duration: 0.2)) {
-                turnBlink = false
-            }
-        }
     }
 }

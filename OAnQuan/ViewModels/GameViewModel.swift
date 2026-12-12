@@ -345,8 +345,15 @@ final class GameViewModel: ObservableObject {
         statusBannerText = buildTurnStatusText(for: boardState.currentTurn)
         announceTurn(for: boardState.currentTurn)
 
-        SoundManager.shared.play(.uiTap, volume: 0.7)
+        SoundManager.shared.play(.uiTap, volume: 0.75)
         HapticManager.shared.tap()
+        showCallout(
+            title: "Đã đi lại!",
+            subtitle: "Khôi phục bàn cờ trước nước đi vừa rồi",
+            style: .neutral,
+            anchorPitIndex: nil,
+            duration: 0.95
+        )
     }
 
     /// Chơi lại mới hoàn toàn từ Ván 1 (xóa nợ vay & tỷ số ván).
@@ -874,7 +881,7 @@ final class GameViewModel: ObservableObject {
         isAnimating = false
 
         if finalState.isGameOver {
-            handleGameOver(finalState)
+            await handleGameOver(finalState)
         } else {
             SoundManager.shared.play(.turnSwitch, volume: 0.55)
             statusBannerText = buildTurnStatusText(for: finalState.currentTurn)
@@ -929,7 +936,7 @@ final class GameViewModel: ObservableObject {
 
     // MARK: - Game Over & Visual Helpers
 
-    private func handleGameOver(_ finalState: BoardState) {
+    private func handleGameOver(_ finalState: BoardState) async {
         if finalState.winner == .bottom {
             bottomRoundsWon += 1
         } else if finalState.winner == .top {
@@ -956,13 +963,23 @@ final class GameViewModel: ObservableObject {
         SoundManager.shared.play(userWon ? .victory : .defeat, volume: 0.92)
         HapticManager.shared.gameOver(won: userWon)
 
-        Task { [weak self] in
-            try? await self?.sleepSeconds(0.55)
-            await MainActor.run {
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
-                    self?.showGameOverOverlay = true
-                }
-            }
+        // Dọn dẹp các nhãn nổi tạm thời và tự động mở ngay bảng tổng kết ván đấu!
+        calloutTask?.cancel()
+        turnBannerTask?.cancel()
+        floatingCallout = nil
+        turnAnnouncement = nil
+
+        try? await sleepSeconds(0.28)
+        guard !Task.isCancelled, boardState.isGameOver else { return }
+        withAnimation(.easeOut(duration: 0.25)) {
+            showGameOverOverlay = true
+        }
+    }
+
+    func presentGameOverOverlay() {
+        guard boardState.isGameOver else { return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            showGameOverOverlay = true
         }
     }
 

@@ -58,12 +58,13 @@ struct FolkActionButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
-            .brightness(configuration.isPressed ? -0.05 : 0)
             .background(backgroundView)
             .overlay(borderOverlay)
-            .shadow(color: Color.black.opacity(0.35), radius: configuration.isPressed ? 2 : 6, x: 0, y: configuration.isPressed ? 1 : 4)
-            .animation(.spring(response: 0.2, dampingFraction: 0.72), value: configuration.isPressed)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.78 : 1.0)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+            .shadow(color: Color.black.opacity(variant == .subtlePill ? 0.25 : 0.35), radius: variant == .subtlePill ? 3 : 5, x: 0, y: 2)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 
     @ViewBuilder
