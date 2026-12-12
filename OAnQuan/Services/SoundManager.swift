@@ -12,7 +12,10 @@ final class SoundManager: @unchecked Sendable {
         case drop2 = "stone_drop_2"
         case drop3 = "stone_drop_3"
         case capture = "stone_capture"
+        case captureCombo2 = "capture_combo_2"
+        case captureCombo3 = "capture_combo_3"
         case quanCapture = "quan_capture"
+        case quanComboCapture = "quan_combo_capture"
         case refill = "scatter_refill"
         case turnSwitch = "turn_switch"
         case uiTap = "ui_tap"
@@ -100,6 +103,23 @@ final class SoundManager: @unchecked Sendable {
             player.currentTime = 0
             player.volume = 0.78
             player.play()
+        }
+    }
+
+    /// Phát âm thanh ăn quân theo cấp độ leo thang: ăn thường, ăn kép ×2, ăn liên hoàn ×3+, ăn Ô Quan và ăn Quan liên hoàn!
+    func playCapture(isQuan: Bool, comboIndex: Int) {
+        if isQuan {
+            if comboIndex >= 2 {
+                play(.quanComboCapture, volume: 1.0)
+            } else {
+                play(.quanCapture, volume: 0.98)
+            }
+        } else if comboIndex >= 3 {
+            play(.captureCombo3, volume: 0.96)
+        } else if comboIndex == 2 {
+            play(.captureCombo2, volume: 0.94)
+        } else {
+            play(.capture, volume: 0.88)
         }
     }
 }

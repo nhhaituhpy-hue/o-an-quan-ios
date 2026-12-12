@@ -36,8 +36,11 @@
 		04B97659D96DF95E3ECEFCF6 /* FolkTheme.swift in AppSources */ = {isa = PBXBuildFile; fileRef = 0EFB6EB456360DBD64D3E63C /* FolkTheme.swift */; };
 		D243FA0152BDF0A6738D1739 /* Assets.xcassets in AppResources */ = {isa = PBXBuildFile; fileRef = 539450F90A509C21F6F28414 /* Assets.xcassets */; };
 		8972AB78ACAF89EFA1776B88 /* PrivacyInfo.xcprivacy in AppResources */ = {isa = PBXBuildFile; fileRef = 8F48A0F81E90EC58A8B3226B /* PrivacyInfo.xcprivacy */; };
+		B0C386CFD192430715F35503 /* capture_combo_2.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 37156B23907052C2A0A68214 /* capture_combo_2.wav */; };
+		D8C31B2BB27B6BEFE68190F3 /* capture_combo_3.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 3366BBF9F5AD84ED42F63868 /* capture_combo_3.wav */; };
 		87231A252896CCBF02CD1331 /* defeat.wav in AppResources */ = {isa = PBXBuildFile; fileRef = F4806AE2D1C955A5172FC5AD /* defeat.wav */; };
 		4814FBA2FFD37D7FE4DA1EFD /* quan_capture.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 75F5071401D47B1D00904F3C /* quan_capture.wav */; };
+		F088741A8016B8DBF6EEDCDC /* quan_combo_capture.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 8159488AFA3D1C449698B3F7 /* quan_combo_capture.wav */; };
 		9C1F02F49EB202098BC7C2CB /* scatter_refill.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 4EB4C0AC9208673AA66F0A77 /* scatter_refill.wav */; };
 		3FB4A2FDAF3CE82AED4322A1 /* stone_capture.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 089C6D4BAB1C36837F3BA4A2 /* stone_capture.wav */; };
 		60F79BB23E99253103F3D9D3 /* stone_drop_1.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 8795A2B625E7D66F91A5FCF7 /* stone_drop_1.wav */; };
@@ -91,8 +94,11 @@
 		539450F90A509C21F6F28414 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		8F48A0F81E90EC58A8B3226B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		DAFC4D3561A78A352F902A94 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
+		37156B23907052C2A0A68214 /* capture_combo_2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "capture_combo_2.wav"; sourceTree = "<group>"; };
+		3366BBF9F5AD84ED42F63868 /* capture_combo_3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "capture_combo_3.wav"; sourceTree = "<group>"; };
 		F4806AE2D1C955A5172FC5AD /* defeat.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "defeat.wav"; sourceTree = "<group>"; };
 		75F5071401D47B1D00904F3C /* quan_capture.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "quan_capture.wav"; sourceTree = "<group>"; };
+		8159488AFA3D1C449698B3F7 /* quan_combo_capture.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "quan_combo_capture.wav"; sourceTree = "<group>"; };
 		4EB4C0AC9208673AA66F0A77 /* scatter_refill.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "scatter_refill.wav"; sourceTree = "<group>"; };
 		089C6D4BAB1C36837F3BA4A2 /* stone_capture.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "stone_capture.wav"; sourceTree = "<group>"; };
 		8795A2B625E7D66F91A5FCF7 /* stone_drop_1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "stone_drop_1.wav"; sourceTree = "<group>"; };
@@ -218,8 +224,11 @@
 		83F96273D4E52BD8C562CA7E /* Sounds */ = {
 			isa = PBXGroup;
 			children = (
+				37156B23907052C2A0A68214 /* capture_combo_2.wav */,
+				3366BBF9F5AD84ED42F63868 /* capture_combo_3.wav */,
 				F4806AE2D1C955A5172FC5AD /* defeat.wav */,
 				75F5071401D47B1D00904F3C /* quan_capture.wav */,
+				8159488AFA3D1C449698B3F7 /* quan_combo_capture.wav */,
 				4EB4C0AC9208673AA66F0A77 /* scatter_refill.wav */,
 				089C6D4BAB1C36837F3BA4A2 /* stone_capture.wav */,
 				8795A2B625E7D66F91A5FCF7 /* stone_drop_1.wav */,
@@ -395,8 +404,11 @@
 			files = (
 				D243FA0152BDF0A6738D1739 /* Assets.xcassets */,
 				8972AB78ACAF89EFA1776B88 /* PrivacyInfo.xcprivacy */,
+				B0C386CFD192430715F35503 /* capture_combo_2.wav */,
+				D8C31B2BB27B6BEFE68190F3 /* capture_combo_3.wav */,
 				87231A252896CCBF02CD1331 /* defeat.wav */,
 				4814FBA2FFD37D7FE4DA1EFD /* quan_capture.wav */,
+				F088741A8016B8DBF6EEDCDC /* quan_combo_capture.wav */,
 				9C1F02F49EB202098BC7C2CB /* scatter_refill.wav */,
 				3FB4A2FDAF3CE82AED4322A1 /* stone_capture.wav */,
 				60F79BB23E99253103F3D9D3 /* stone_drop_1.wav */,

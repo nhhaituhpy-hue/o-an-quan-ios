@@ -2,12 +2,13 @@ import Combine
 import Foundation
 import SwiftUI
 
-/// Trạng thái nắm sỏi đang di chuyển theo tay người chơi khi bốc và rải quân.
+/// Trạng thái bàn tay bốc & rải sỏi di chuyển theo từng ô trong lượt đi.
 struct FloatingHandState: Equatable {
     var pitIndex: Int
     var stonesRemaining: Int
     var player: Player
     var isPickingUp: Bool
+    var dropPulse: Int = 0
 }
 
 /// Một viên sỏi hoặc quân Quan đang bay trên màn hình (thả rơi xuống ô, gom ăn về giỏ, hoặc rải lại).
@@ -584,6 +585,7 @@ final class GameViewModel: ObservableObject {
                 let isLastStoneInHand = (remainingInHand == 0)
 
                 // 1) Tay lướt đều mượt mà thuần CoreAnimation (.linear giữa chừng, .easeOut ở viên cuối)
+                let nextPulse = (fx.floatingHand?.dropPulse ?? 0) + 1
                 let handAnim: Animation = isLastStoneInHand
                     ? .easeOut(duration: stepDur)
                     : .linear(duration: stepDur)
@@ -592,7 +594,8 @@ final class GameViewModel: ObservableObject {
                         pitIndex: toPitIndex,
                         stonesRemaining: remainingInHand,
                         player: player,
-                        isPickingUp: false
+                        isPickingUp: false,
+                        dropPulse: nextPulse
                     )
                 }
 
@@ -675,10 +678,10 @@ final class GameViewModel: ObservableObject {
                 try? await sleepSeconds((capturedQuan ? 0.42 : 0.32) * mult())
                 if Task.isCancelled { return }
 
-                // 2) Kích hoạt hiệu ứng quét gom sỏi / pháo hoa vàng ăn Quan ngay tại ô bị ăn
+                // 2) Kích hoạt hiệu ứng quét gom sỏi / pháo hoa vàng ăn Quan & âm thanh theo cấp độ ×2, ×3+, Ăn Quan!
                 triggerCaptureBurst(at: targetPitIndex, isQuan: capturedQuan)
                 triggerRipple(at: targetPitIndex, color: capturedQuan ? FolkTheme.emberRed : FolkTheme.brightGold, withSparks: true)
-                SoundManager.shared.play(capturedQuan ? .quanCapture : .capture, volume: capturedQuan ? 0.98 : 0.90)
+                SoundManager.shared.playCapture(isQuan: capturedQuan, comboIndex: comboIndex)
                 HapticManager.shared.capture(isQuan: capturedQuan)
 
                 // 3) Phóng dòng sỏi & quân Quan bay vòng cung thu về giỏ người ăn!

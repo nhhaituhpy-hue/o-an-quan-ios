@@ -38,11 +38,12 @@ struct AnimationOverlayView: View {
                 FlyingStoneParticleView(item: stone)
             }
 
-            // 4. Nắm tay mang sỏi lơ lửng theo từng nhịp rải
+            // 4. Bàn tay minh họa chuyên nghiệp đang bốc và thả từng viên sỏi vào mỗi ô
             if let hand = fx.floatingHand,
                let anchor = viewModel.pitCenters[hand.pitIndex] {
-                FloatingHandBadge(hand: hand)
-                    .position(x: anchor.x, y: anchor.y - 40)
+                let yOffset: CGFloat = hand.player == .bottom ? -18 : 18
+                ArtisanSowingHandView(hand: hand)
+                    .position(x: anchor.x + (hand.player == .bottom ? 12 : -12), y: anchor.y + yOffset)
                     .transition(.opacity)
             }
 
@@ -85,49 +86,166 @@ private struct OptionalPositionModifier: ViewModifier {
     }
 }
 
-/// Nắm tay mang sỏi di chuyển phía trên từng ô.
-private struct FloatingHandBadge: View {
+/// Biểu tượng bàn tay minh họa thủ công (thuần vector 60fps, không blur/shadow nặng):
+/// - Khi bốc (`isPickingUp`): bàn tay khum mở rộng gom cụm sỏi thật vào lòng bàn tay.
+/// - Khi rải (`!isPickingUp`): ngón cái và ngón trỏ chụm nhẹ thả từng viên sỏi xuống ô,
+///   nhịp cổ tay gật khẽ theo từng viên thả, kèm các viên sỏi còn lại nằm gọn trong lòng bàn tay!
+private struct ArtisanSowingHandView: View {
     let hand: FloatingHandState
+    @State private var pinchDip: Bool = false
+
+    private let skinLight = Color(red: 0.98, green: 0.84, blue: 0.72)
+    private let skinMid = Color(red: 0.91, green: 0.71, blue: 0.56)
+    private let skinShade = Color(red: 0.75, green: 0.53, blue: 0.39)
+    private let skinOutline = Color(red: 0.45, green: 0.27, blue: 0.16).opacity(0.65)
+
+    private var visibleHeldStones: Int {
+        min(hand.stonesRemaining, 7)
+    }
 
     var body: some View {
-        HStack(spacing: 5) {
+        ZStack {
+            // Bóng đổ phẳng mềm dưới bàn tay trên mặt bàn gỗ (thuần Ellipse phẳng, 0ms GPU blur!)
+            Ellipse()
+                .fill(Color.black.opacity(0.30))
+                .frame(width: 58, height: 34)
+                .offset(x: 6, y: 20)
+
+            // Toàn bộ cụm bàn tay (tự xoay hướng tự nhiên theo phía Người chơi 1 / Người chơi 2)
             ZStack {
-                Circle()
+                // Cổ tay áo truyền thống đỏ son viền chỉ vàng
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(
-                        RadialGradient(
-                            colors: [FolkTheme.brightGold, FolkTheme.warmGold],
-                            center: .topLeading,
-                            startRadius: 2,
-                            endRadius: 20
+                        LinearGradient(
+                            colors: [FolkTheme.lacquerRed, Color(red: 0.44, green: 0.08, blue: 0.06)],
+                            startPoint: .top,
+                            endPoint: .bottom
                         )
                     )
-                    .frame(width: 30, height: 30)
-                Image(systemName: hand.isPickingUp ? "hand.raised.fill" : "hand.point.down.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(FolkTheme.inkBrown)
-            }
+                    .frame(width: 28, height: 18)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(FolkTheme.warmGold.opacity(0.85), lineWidth: 1.2)
+                    )
+                    .offset(x: 12, y: 26)
+                    .rotationEffect(.degrees(-14))
 
+                // 3 ngón giữa/áp út/út khum phía sau ôm giữ cụm sỏi
+                Group {
+                    fingerShape(width: 10, height: 22)
+                        .offset(x: 13, y: -11)
+                        .rotationEffect(.degrees(hand.isPickingUp ? 16 : 6))
+                    fingerShape(width: 10.5, height: 25)
+                        .offset(x: 4, y: -15)
+                        .rotationEffect(.degrees(hand.isPickingUp ? 6 : -4))
+                    fingerShape(width: 10, height: 21)
+                        .offset(x: 20, y: -5)
+                        .rotationEffect(.degrees(hand.isPickingUp ? 28 : 16))
+                }
+
+                // Lòng bàn tay khum tròn ấm áp
+                Ellipse()
+                    .fill(
+                        RadialGradient(
+                            colors: [skinLight, skinMid, skinShade],
+                            center: UnitPoint(x: 0.42, y: 0.35),
+                            startRadius: 3,
+                            endRadius: 24
+                        )
+                    )
+                    .overlay(
+                        Ellipse()
+                            .strokeBorder(skinOutline, lineWidth: 1.0)
+                    )
+                    .frame(width: 36, height: 32)
+                    .offset(x: 5, y: 7)
+
+                // Cụm sỏi thật nằm gọn trong lòng bàn tay khum (số viên giảm dần theo từng lần thả!)
+                ZStack {
+                    ForEach(0..<visibleHeldStones, id: \.self) { i in
+                        let offsets: [CGPoint] = [
+                            CGPoint(x: -5, y: -2),
+                            CGPoint(x: 3, y: -3),
+                            CGPoint(x: -1, y: 3),
+                            CGPoint(x: 7, y: 2),
+                            CGPoint(x: -8, y: 3),
+                            CGPoint(x: 1, y: -7),
+                            CGPoint(x: 6, y: -6)
+                        ]
+                        let pt = offsets[i % offsets.count]
+                        DanPebbleView(seed: hand.pitIndex * 19 + i * 11 + 5, size: 9.5)
+                            .offset(x: pt.x + 1, y: pt.y + 1)
+                    }
+                }
+                .scaleEffect(hand.isPickingUp ? 1.12 : 1.0)
+
+                // Ngón trỏ (bên trái) & ngón cái (bên dưới) chụm thả từng viên sỏi xuống ô
+                fingerShape(width: 10.5, height: 25)
+                    .offset(x: -6, y: hand.isPickingUp ? -14 : -10)
+                    .rotationEffect(.degrees(hand.isPickingUp ? -16 : (pinchDip ? -26 : -18)))
+
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [skinLight, skinMid, skinShade],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(skinOutline, lineWidth: 0.9)
+                    )
+                    .frame(width: 11, height: 22)
+                    .offset(x: -11, y: hand.isPickingUp ? 6 : 2)
+                    .rotationEffect(.degrees(hand.isPickingUp ? -56 : (pinchDip ? -36 : -44)))
+            }
+            .scaleEffect(hand.isPickingUp ? 1.08 : (pinchDip ? 0.95 : 1.0))
+            .offset(y: pinchDip ? 4 : 0)
+            .rotationEffect(.degrees(hand.player == .bottom ? -12 : 168))
+
+            // Huy hiệu số viên còn trên tay nhỏ gọn, thanh lịch đặt cạnh cổ tay (không xoay ngược chữ)
             if hand.stonesRemaining > 0 {
                 Text("\(hand.stonesRemaining)")
-                    .font(.system(size: 15, weight: .black, design: .rounded))
+                    .font(.system(size: 11.5, weight: .black, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(FolkTheme.parchment)
-                    .padding(.trailing, 7)
+                    .foregroundStyle(FolkTheme.inkBrown)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule()
+                            .fill(FolkTheme.parchment)
+                            .overlay(Capsule().strokeBorder(FolkTheme.warmGold, lineWidth: 1.3))
+                    )
+                    .offset(x: hand.player == .bottom ? 24 : -24, y: hand.player == .bottom ? 18 : -18)
             }
         }
-        .padding(.leading, 3)
-        .padding(.vertical, 3)
-        .padding(.trailing, hand.stonesRemaining > 0 ? 4 : 3)
-        .background(
-            Capsule()
-                .fill(FolkTheme.darkWood.opacity(0.94))
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(FolkTheme.brightGold, lineWidth: 1.8)
-        )
-        .shadow(color: FolkTheme.brightGold.opacity(0.35), radius: 8, y: 2)
-        .shadow(color: Color.black.opacity(0.55), radius: 6, y: 4)
+        .onChange(of: hand.dropPulse) { _ in
+            withAnimation(.easeOut(duration: 0.11)) {
+                pinchDip = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(.easeOut(duration: 0.14)) {
+                    pinchDip = false
+                }
+            }
+        }
+    }
+
+    private func fingerShape(width: CGFloat, height: CGFloat) -> some View {
+        Capsule()
+            .fill(
+                LinearGradient(
+                    colors: [skinLight, skinMid, skinShade],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(skinOutline, lineWidth: 0.9)
+            )
+            .frame(width: width, height: height)
     }
 }
 
