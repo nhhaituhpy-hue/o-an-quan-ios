@@ -195,27 +195,22 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
 
     // MARK: - Quyết toán Cầm / Bán ruộng & Chuộc ruộng sang ván sau
 
-    /// Tính toán quyết toán ruộng & nợ khi kết thúc ván theo luật "Hết quan, tàn dân, thu quân, bán ruộng":
+    /// Tính toán quyết toán ruộng & nợ khi kết thúc ván theo luật "Hết quan, tàn dân, thu quân, bán ruộng" công bằng:
     /// - Tổng điểm toàn bàn = `50 + 2 × quanValue` (70 điểm với Quan = 10đ).
-    /// - Mức điểm giữ nguyên toàn bộ số ô ruộng đang có của mỗi bên = `số ô đang sở hữu × 5 + quanValue`
-    ///   (5–5 → 35đ/nhà; 7–3 → 45đ và 25đ; tổng 2 ngưỡng luôn bằng đúng 70đ).
-    /// - Bên có điểm thấp hơn ngưỡng giữ ruộng sẽ hụt `S = ngưỡng - điểm`:
-    ///   + Cứ mỗi **5 dân hụt** chuyển **1 ô ruộng** sang đối phương: **ưu tiên trả lại các ô đã mua của đối phương trước**,
-    ///     sau khi trả hết mới bán tiếp sang các ô ruộng gốc của mình! Phần lẻ (`S % 5`) ghi nợ sang ván sau.
-    ///   + **Chỉ thua chung cuộc khi mất sạch toàn bộ số ô ruộng đang nắm giữ (còn 0/10 ô, tức `S ≥ số ô đang có × 5`)!**
-    ///     (Ví dụ: đang giữ 7 ô mà thua đậm hụt 33 dân → trả lại 2 ô + bán thêm 4 ô → vẫn còn 1 ô & nợ lẻ 3 dân, chưa thua chung cuộc!)
+    /// - **Mốc hòa vốn cố định luôn là nửa bàn = `25 + quanValue` (35 điểm với Quan = 10đ; 30 điểm với Quan = 5đ):**
+    ///   + Ai **thắng ván (> 35đ)** luôn được thưởng thêm ruộng / chuộc lại ruộng — không bao giờ bị phạt mất ruộng khi thắng!
+    ///   + Ai **thua ván (< 35đ)** sẽ bị hụt `S = 35 - điểm`: cứ mỗi **5 dân hụt** chuyển **1 ô ruộng** sang đối phương
+    ///     (**ưu tiên trả lại các ô đã mua của đối phương trước**, sau đó mới bán sang ô gốc của mình); phần lẻ (`S % 5`) ghi nợ sang ván sau.
+    ///   + **Thắng/Thua chung cuộc:** Khi một bên bị ép mất sạch toàn bộ số ô ruộng đang nắm giữ (còn `0/10` ô)!
     func computeNextRoundSettlement(rules: GameRules) -> RoundLandSettlement {
-        let pitCost = max(1, rules.initialDanPerPit) // 5 dân / ô ruộng
+        let pitCost = max(1, rules.initialDanPerPit)             // 5 dân / ô ruộng
+        let halfBoardBaseline = pitCost * 5 + rules.quanValue    // 35 điểm (Quan=10đ) hoặc 30 điểm (Quan=5đ)
 
         let bottomOwned = ownedPitCount(for: .bottom)
         let topOwned = ownedPitCount(for: .top)
 
         let bottomFinal = netScore(for: .bottom, rules: rules)
         let topFinal = netScore(for: .top, rules: rules)
-
-        // Ngưỡng hòa vốn bày lại bàn mới (1 quân Quan + 5 dân cho mỗi ô ruộng hiện đang sở hữu)
-        let bottomBaseline = bottomOwned * pitCost + rules.quanValue
-        let topBaseline = topOwned * pitCost + rules.quanValue
 
         var owners = currentPitOwnersMap
         var newBottomOwned = bottomOwned
@@ -228,10 +223,10 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
         var matchWinner: Player? = nil
         var bankruptcyReason: String? = nil
 
-        if bottomFinal < bottomBaseline {
-            let shortage = bottomBaseline - bottomFinal
-            let maxLosingCost = bottomOwned * pitCost
-            if shortage >= maxLosingCost {
+        if bottomFinal < halfBoardBaseline {
+            let shortage = halfBoardBaseline - bottomFinal
+            let pitsToTransfer = shortage / pitCost
+            if pitsToTransfer >= bottomOwned {
                 // Bottom mất sạch toàn bộ số ô ruộng đang có (0/10 ô) -> Top thắng chung cuộc!
                 let transfer = transferPits(from: .bottom, to: .top, count: bottomOwned, owners: &owners)
                 returnedCount = transfer.returned
@@ -240,9 +235,8 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
                 newBottomOwned = 0
                 newTopOwned = 10
                 matchWinner = .top
-                bankruptcyReason = "Hụt \(shortage) dân — Mất sạch toàn bộ \(bottomOwned) ô ruộng còn lại!"
+                bankruptcyReason = "Hụt \(shortage) dân dưới mốc \(halfBoardBaseline)đ — Mất sạch \(bottomOwned) ô ruộng còn lại!"
             } else {
-                let pitsToTransfer = min(bottomOwned, shortage / pitCost)
                 let remainderDebt = shortage % pitCost
                 let transfer = transferPits(from: .bottom, to: .top, count: pitsToTransfer, owners: &owners)
                 returnedCount = transfer.returned
@@ -252,10 +246,10 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
                 newTopOwned = topOwned + transfer.total
                 carriedBottomDebt = remainderDebt
             }
-        } else if topFinal < topBaseline {
-            let shortage = topBaseline - topFinal
-            let maxLosingCost = topOwned * pitCost
-            if shortage >= maxLosingCost {
+        } else if topFinal < halfBoardBaseline {
+            let shortage = halfBoardBaseline - topFinal
+            let pitsToTransfer = shortage / pitCost
+            if pitsToTransfer >= topOwned {
                 // Top mất sạch toàn bộ số ô ruộng đang có (0/10 ô) -> Bottom thắng chung cuộc!
                 let transfer = transferPits(from: .top, to: .bottom, count: topOwned, owners: &owners)
                 returnedCount = transfer.returned
@@ -264,9 +258,8 @@ struct BoardState: Codable, Equatable, Hashable, Sendable {
                 newTopOwned = 0
                 newBottomOwned = 10
                 matchWinner = .bottom
-                bankruptcyReason = "Đối thủ hụt \(shortage) dân — Thu trọn toàn bộ \(topOwned) ô ruộng còn lại!"
+                bankruptcyReason = "Đối thủ hụt \(shortage) dân dưới mốc \(halfBoardBaseline)đ — Thu trọn \(topOwned) ô ruộng còn lại!"
             } else {
-                let pitsToTransfer = min(topOwned, shortage / pitCost)
                 let remainderDebt = shortage % pitCost
                 let transfer = transferPits(from: .top, to: .bottom, count: pitsToTransfer, owners: &owners)
                 returnedCount = transfer.returned

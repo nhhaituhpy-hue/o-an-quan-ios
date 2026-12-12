@@ -253,21 +253,38 @@ final class GameEngineTests: XCTestCase {
         for i in 0...4 { owners[i] = .bottom }
         for i in 6...10 { owners[i] = .top }
         owners[6] = .bottom
-        owners[7] = .bottom // Top đang bị cầm 2 ô (3 ô, ngưỡng 25đ); Bottom đang có 7 ô (ngưỡng 45đ)
+        owners[7] = .bottom // Top đang bị cầm 2 ô (còn 3 ô); Bottom đang giữ 7 ô
 
-        var state = BoardState.initial(rules: rules, pitOwners: owners)
-        state.topCapturedQuan = 1
-        state.topCapturedDan = 20    // 30 điểm (vượt ngưỡng 25đ đúng +5đ!)
-        state.bottomCapturedQuan = 1
-        state.bottomCapturedDan = 30 // 40 điểm (hụt ngưỡng 45đ đúng 5đ -> Top chuộc lại 1 ô!)
-        state.isGameOver = true
-        state.winner = .bottom
+        // 1) Bottom (7 ô) thắng tiếp 40-30 -> Bottom KHÔNG bị mất ruộng mà còn mua thêm 1 ô lên 8-2!
+        var bottomWinsAgain = BoardState.initial(rules: rules, pitOwners: owners)
+        bottomWinsAgain.bottomCapturedQuan = 1
+        bottomWinsAgain.bottomCapturedDan = 30 // 40 điểm (> 35)
+        bottomWinsAgain.topCapturedQuan = 1
+        bottomWinsAgain.topCapturedDan = 20    // 30 điểm (< 35, hụt 5đ = 1 ô)
+        bottomWinsAgain.isGameOver = true
+        bottomWinsAgain.winner = .bottom
 
-        let settlement = state.computeNextRoundSettlement(rules: rules)
-        XCTAssertFalse(settlement.isMatchOver)
-        XCTAssertEqual(settlement.topOwnedCount, 4)
-        XCTAssertEqual(settlement.bottomOwnedCount, 6)
-        XCTAssertEqual(settlement.netPitsTransferredToBottom, -1)
+        let s1 = bottomWinsAgain.computeNextRoundSettlement(rules: rules)
+        XCTAssertFalse(s1.isMatchOver)
+        XCTAssertEqual(s1.bottomOwnedCount, 8)
+        XCTAssertEqual(s1.topOwnedCount, 2)
+        XCTAssertEqual(s1.newlySoldPitsCount, 1)
+
+        // 2) Top (3 ô) thắng ngược 45-25 -> Bottom trả lại đúng 2 ô đã mua -> về cân bằng 5-5!
+        var topComeback = BoardState.initial(rules: rules, pitOwners: owners)
+        topComeback.topCapturedQuan = 1
+        topComeback.topCapturedDan = 35    // 45 điểm (> 35)
+        topComeback.bottomCapturedQuan = 1
+        topComeback.bottomCapturedDan = 15 // 25 điểm (hụt 10đ = 2 ô)
+        topComeback.isGameOver = true
+        topComeback.winner = .top
+
+        let s2 = topComeback.computeNextRoundSettlement(rules: rules)
+        XCTAssertFalse(s2.isMatchOver)
+        XCTAssertEqual(s2.topOwnedCount, 5)
+        XCTAssertEqual(s2.bottomOwnedCount, 5)
+        XCTAssertEqual(s2.returnedPitsCount, 2)
+        XCTAssertEqual(s2.newlySoldPitsCount, 0)
     }
 
     func testMatchBankruptcyWhenLosingAllPitsOrDebtAtLeast25() {
@@ -289,12 +306,12 @@ final class GameEngineTests: XCTestCase {
     }
 
     func testReturnBoughtPitsBeforeSellingOwnPits_AnVsBaHaiScenario() {
-        // Tái hiện chính xác tình huống Ván 3 (An vs Ba Hải):
-        // - An (.bottom) đang có 7 ô ruộng (5 ô gốc + 2 ô 6, 7 mua của Ba Hải). Ngưỡng giữ 7 ô = 7*5 + 10 = 45đ.
-        // - Ba Hải (.top) đang còn 3 ô ruộng. Ngưỡng = 3*5 + 10 = 25đ.
+        // Tái hiện chính xác tình huống Ván 3 (An vs Ba Hải) theo mốc cố định công bằng 35đ:
+        // - An (.bottom) đang có 7 ô ruộng (5 ô gốc + 2 ô 6, 7 mua của Ba Hải).
+        // - Ba Hải (.top) đang còn 3 ô ruộng.
         // - Ván 3: An được 12đ, Ba Hải thắng đậm 58đ (2 Quan + 38 dân).
-        // - An hụt 45 - 12 = 33 dân = 6 ô (30 dân) + nợ lẻ 3 dân.
-        // - Vì An đang có 7 ô: An trả lại 2 ô đã mua cho Ba Hải + bán thêm 4 ô gốc của An -> An VẪN CÒN 1 Ô (chưa thua chung cuộc)!
+        // - An hụt mốc 35 là: 35 - 12 = 23 dân = 4 ô (20 dân) + nợ lẻ 3 dân.
+        // - An trả lại 2 ô đã mua cho Ba Hải + bán thêm 2 ô gốc của An -> An còn 3 ô, Ba Hải lên 7 ô & An nợ lẻ 3 dân!
         let rules = GameRules.standard
         var owners: [Int: Player] = [:]
         for i in 0...4 { owners[i] = .bottom }
@@ -311,15 +328,14 @@ final class GameEngineTests: XCTestCase {
         state.winner = .top
 
         let settlement = state.computeNextRoundSettlement(rules: rules)
-        XCTAssertFalse(settlement.isMatchOver, "An vẫn còn 1 ô ruộng nên chưa được kết luận thua chung cuộc!")
+        XCTAssertFalse(settlement.isMatchOver, "An vẫn còn 3 ô ruộng nên chưa kết thúc chung cuộc!")
         XCTAssertNil(settlement.matchWinner)
-        XCTAssertEqual(settlement.returnedPitsCount, 2, "Phải ưu tiên trả lại 2 ô đã mua của Ba Hải trước")
-        XCTAssertEqual(settlement.newlySoldPitsCount, 4, "Sau đó mới bán thêm 4 ô gốc của An")
-        XCTAssertEqual(settlement.bottomOwnedCount, 1)
-        XCTAssertEqual(settlement.topOwnedCount, 9)
+        XCTAssertEqual(settlement.returnedPitsCount, 2, "Ưu tiên trả lại 2 ô đã mua của Ba Hải trước")
+        XCTAssertEqual(settlement.newlySoldPitsCount, 2, "Sau đó mới bán thêm 2 ô gốc của An")
+        XCTAssertEqual(settlement.bottomOwnedCount, 3)
+        XCTAssertEqual(settlement.topOwnedCount, 7)
         XCTAssertEqual(settlement.carriedBottomDebt, 3)
         XCTAssertEqual(settlement.carriedTopDebt, 0)
-        // Kiểm tra 2 ô 6, 7 của Ba Hải thực sự đã được trả về cho .top
         XCTAssertEqual(settlement.nextPitOwners[6], .top)
         XCTAssertEqual(settlement.nextPitOwners[7], .top)
     }
