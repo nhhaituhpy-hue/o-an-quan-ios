@@ -77,6 +77,23 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Thông tin & Quyền riêng tư") {
+                    HStack {
+                        Text("Phiên bản")
+                        Spacer()
+                        Text(appVersionString)
+                            .foregroundStyle(.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("100% Ngoại tuyến & Bảo mật")
+                            .font(.subheadline.weight(.semibold))
+                        Text("Ô Ăn Quan không thu thập bất kỳ dữ liệu cá nhân nào, không quảng cáo và không theo dõi người dùng. Mọi cài đặt chỉ lưu cục bộ trên thiết bị của bạn.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
+
                 Section {
                     Button("Khôi phục cài đặt mặc định", role: .destructive) {
                         settings.resetDefaults()
@@ -96,5 +113,11 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private var appVersionString: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "\(version) (\(build))"
     }
 }

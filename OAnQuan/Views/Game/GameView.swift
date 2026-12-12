@@ -25,15 +25,16 @@ struct GameView: View {
             // 1. Bố cục chính đo chuẩn theo kích thước màn hình thật (không bị ảnh nền kéo giãn trên iPad!)
             GeometryReader { geo in
                 let isCompactHeight = geo.size.height < 460
-                let horizontalPad = max(16, min(28, geo.size.width * 0.026))
+                let isCompactWidth = geo.size.width < 760
+                let horizontalPad = max(12, min(28, geo.size.width * 0.026))
                 let maxBoardWidth = min(geo.size.width - horizontalPad * 2, isCompactHeight ? 740 : min(geo.size.width * 0.84, 980))
                 let boardHeight = isCompactHeight
-                    ? min(240, geo.size.height * 0.56)
+                    ? min(232, geo.size.height * 0.54)
                     : min(440, geo.size.height * 0.54)
 
-                VStack(spacing: isCompactHeight ? 5 : 8) {
-                    // Thanh công cụ trên cùng — vùng chạm lớn, phản hồi tức thì không bị vùng nền tranh cử chỉ
-                    topToolbar(isCompact: isCompactHeight)
+                VStack(spacing: isCompactHeight ? 4 : 8) {
+                    // Thanh công cụ trên cùng — co giãn thông minh theo iPhone SE đến iPad Pro, không bao giờ lẹm nút
+                    topToolbar(isCompactHeight: isCompactHeight, isCompactWidth: isCompactWidth)
                         .padding(.horizontal, horizontalPad)
                         .zIndex(20)
 
@@ -265,10 +266,10 @@ struct GameView: View {
         }
     }
 
-    // MARK: - Top Toolbar (Vùng chạm rộng rãi 40x36pt, phản hồi tức thì, nút Đi lại hoạt động mọi lúc!)
+    // MARK: - Top Toolbar (Vùng chạm rộng rãi, responsive iPhone SE -> iPad Pro, nút Đi lại hoạt động mọi lúc!)
 
-    private func topToolbar(isCompact: Bool) -> some View {
-        HStack(spacing: 8) {
+    private func topToolbar(isCompactHeight: Bool, isCompactWidth: Bool) -> some View {
+        HStack(spacing: isCompactWidth ? 5 : 8) {
             // Nút về Menu chính (hiện hộp thoại in-game xác nhận thoát ván)
             Button {
                 SoundManager.shared.play(.uiTap, volume: 0.65)
@@ -281,23 +282,23 @@ struct GameView: View {
                     onExitToMenu()
                 }
             } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 12, weight: .bold))
                     Text("Menu")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 12.5, weight: .bold))
                 }
                 .foregroundStyle(FolkTheme.parchment)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, isCompactWidth ? 10 : 14)
                 .frame(minHeight: 34)
             }
             .buttonStyle(FolkActionButtonStyle(variant: .subtlePill))
 
             // Nhãn chế độ chơi & số ván
-            Text("Ván \(viewModel.roundNumber) • \(viewModel.mode.title)")
+            Text(isCompactWidth ? "Ván \(viewModel.roundNumber)" : "Ván \(viewModel.roundNumber) • \(viewModel.mode.title)")
                 .font(.system(size: 11.5, weight: .semibold, design: .serif))
                 .foregroundStyle(FolkTheme.brightGold)
-                .padding(.horizontal, 11)
+                .padding(.horizontal, 10)
                 .frame(minHeight: 32)
                 .background(
                     Capsule()
@@ -306,43 +307,45 @@ struct GameView: View {
                 )
                 .lineLimit(1)
 
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
 
-            // Dòng trạng thái lượt đi ở giữa
-            Text(viewModel.statusBannerText)
-                .font(.system(size: isCompact ? 11.5 : 12.5, weight: .semibold))
-                .foregroundStyle(FolkTheme.parchment)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 32)
-                .background(
-                    Capsule()
-                        .fill(Color.black.opacity(0.48))
-                        .overlay(Capsule().strokeBorder(FolkTheme.warmGold.opacity(0.32), lineWidth: 0.8))
-                )
+            // Dòng trạng thái lượt đi ở giữa (chỉ hiện khi màn hình đủ rộng để tránh chèn ép nút trên iPhone SE)
+            if !isCompactWidth {
+                Text(viewModel.statusBannerText)
+                    .font(.system(size: isCompactHeight ? 11.5 : 12.5, weight: .semibold))
+                    .foregroundStyle(FolkTheme.parchment)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(
+                        Capsule()
+                            .fill(Color.black.opacity(0.48))
+                            .overlay(Capsule().strokeBorder(FolkTheme.warmGold.opacity(0.32), lineWidth: 0.8))
+                    )
 
-            Spacer(minLength: 6)
+                Spacer(minLength: 4)
+            }
 
             // Cụm nút tiện ích góc trên phải: Tốc độ, Gợi ý, Đi lại (Undo luôn hoạt động!), Chơi lại, Luật, Cài đặt
-            HStack(spacing: 7) {
+            HStack(spacing: isCompactWidth ? 5 : 7) {
                 toolbarPill(text: settings.animationSpeed.badgeText, systemImage: "hare.fill", active: true) {
                     viewModel.cycleAnimationSpeed()
                 }
                 .accessibilityLabel("Đổi tốc độ rải quân")
 
-                toolbarIconButton(systemImage: "lightbulb.fill", enabled: viewModel.isHumanTurn) {
+                toolbarIconButton(systemImage: "lightbulb.fill", enabled: viewModel.isHumanTurn, compact: isCompactWidth) {
                     viewModel.requestHint()
                 }
                 .accessibilityLabel("Gợi ý nước đi")
 
                 // Nút Đi lại hoạt động NGAY LẬP TỨC mọi lúc khi có lịch sử (kể cả đang rải nhầm hoặc máy đang nghĩ!)
-                toolbarIconButton(systemImage: "arrow.uturn.backward", enabled: viewModel.canUndo) {
+                toolbarIconButton(systemImage: "arrow.uturn.backward", enabled: viewModel.canUndo, compact: isCompactWidth) {
                     viewModel.undoLastTurn()
                 }
                 .accessibilityLabel("Đi lại lượt trước")
 
-                toolbarIconButton(systemImage: "arrow.counterclockwise", enabled: true) {
+                toolbarIconButton(systemImage: "arrow.counterclockwise", enabled: true, compact: isCompactWidth) {
                     SoundManager.shared.play(.uiTap, volume: 0.6)
                     if (viewModel.boardState.turnCount > 0 || viewModel.roundNumber > 1) && !viewModel.boardState.isGameOver {
                         withAnimation(.easeOut(duration: 0.18)) {
@@ -354,13 +357,13 @@ struct GameView: View {
                 }
                 .accessibilityLabel("Chơi lại")
 
-                toolbarIconButton(systemImage: "book.closed.fill", enabled: true) {
+                toolbarIconButton(systemImage: "book.closed.fill", enabled: true, compact: isCompactWidth) {
                     SoundManager.shared.play(.uiTap, volume: 0.6)
                     showRulesSheet = true
                 }
                 .accessibilityLabel("Luật chơi")
 
-                toolbarIconButton(systemImage: "gearshape.fill", enabled: true) {
+                toolbarIconButton(systemImage: "gearshape.fill", enabled: true, compact: isCompactWidth) {
                     SoundManager.shared.play(.uiTap, volume: 0.6)
                     showSettingsSheet = true
                 }
@@ -378,18 +381,18 @@ struct GameView: View {
                     .font(.system(size: 12, weight: .bold, design: .rounded))
             }
             .foregroundStyle(active ? FolkTheme.brightGold : FolkTheme.parchment.opacity(0.45))
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 10)
             .frame(minHeight: 34)
         }
         .buttonStyle(FolkActionButtonStyle(variant: .subtlePill))
     }
 
-    private func toolbarIconButton(systemImage: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func toolbarIconButton(systemImage: String, enabled: Bool, compact: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: compact ? 13 : 14, weight: .bold))
                 .foregroundStyle(enabled ? FolkTheme.parchment : FolkTheme.parchment.opacity(0.32))
-                .frame(minWidth: 38, minHeight: 34)
+                .frame(minWidth: compact ? 34 : 38, minHeight: 34)
         }
         .disabled(!enabled)
         .buttonStyle(FolkActionButtonStyle(variant: .subtlePill))

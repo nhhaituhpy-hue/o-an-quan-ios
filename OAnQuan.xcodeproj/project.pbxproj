@@ -35,6 +35,7 @@
 		C3CA920053ACA87ACE1CBC22 /* SettingsView.swift in AppSources */ = {isa = PBXBuildFile; fileRef = 125FE4C3F0E9A34DF24C7DD5 /* SettingsView.swift */; };
 		04B97659D96DF95E3ECEFCF6 /* FolkTheme.swift in AppSources */ = {isa = PBXBuildFile; fileRef = 0EFB6EB456360DBD64D3E63C /* FolkTheme.swift */; };
 		D243FA0152BDF0A6738D1739 /* Assets.xcassets in AppResources */ = {isa = PBXBuildFile; fileRef = 539450F90A509C21F6F28414 /* Assets.xcassets */; };
+		8972AB78ACAF89EFA1776B88 /* PrivacyInfo.xcprivacy in AppResources */ = {isa = PBXBuildFile; fileRef = 8F48A0F81E90EC58A8B3226B /* PrivacyInfo.xcprivacy */; };
 		87231A252896CCBF02CD1331 /* defeat.wav in AppResources */ = {isa = PBXBuildFile; fileRef = F4806AE2D1C955A5172FC5AD /* defeat.wav */; };
 		4814FBA2FFD37D7FE4DA1EFD /* quan_capture.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 75F5071401D47B1D00904F3C /* quan_capture.wav */; };
 		9C1F02F49EB202098BC7C2CB /* scatter_refill.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 4EB4C0AC9208673AA66F0A77 /* scatter_refill.wav */; };
@@ -88,6 +89,7 @@
 		125FE4C3F0E9A34DF24C7DD5 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsView.swift"; sourceTree = "<group>"; };
 		0EFB6EB456360DBD64D3E63C /* FolkTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FolkTheme.swift"; sourceTree = "<group>"; };
 		539450F90A509C21F6F28414 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		8F48A0F81E90EC58A8B3226B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		DAFC4D3561A78A352F902A94 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
 		F4806AE2D1C955A5172FC5AD /* defeat.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "defeat.wav"; sourceTree = "<group>"; };
 		75F5071401D47B1D00904F3C /* quan_capture.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "quan_capture.wav"; sourceTree = "<group>"; };
@@ -208,6 +210,7 @@
 				83F96273D4E52BD8C562CA7E /* Sounds */,
 				539450F90A509C21F6F28414 /* Assets.xcassets */,
 				DAFC4D3561A78A352F902A94 /* Info.plist */,
+				8F48A0F81E90EC58A8B3226B /* PrivacyInfo.xcprivacy */,
 			);
 			path = "Resources";
 			sourceTree = "<group>";
@@ -391,6 +394,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D243FA0152BDF0A6738D1739 /* Assets.xcassets */,
+				8972AB78ACAF89EFA1776B88 /* PrivacyInfo.xcprivacy */,
 				87231A252896CCBF02CD1331 /* defeat.wav */,
 				4814FBA2FFD37D7FE4DA1EFD /* quan_capture.wav */,
 				9C1F02F49EB202098BC7C2CB /* scatter_refill.wav */,

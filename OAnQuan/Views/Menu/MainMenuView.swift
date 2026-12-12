@@ -79,31 +79,34 @@ struct MainMenuView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                // Cột phải: Bảng chọn chế độ chơi (Gỗ sơn mài sang trọng)
-                VStack(spacing: isCompactHeight ? 10 : 14) {
-                    switch activePanel {
-                    case .main:
-                        mainButtonsPanel(isCompact: isCompactHeight)
-                            .transition(.opacity)
-                    case .aiDifficulty:
-                        difficultyPanel(isCompact: isCompactHeight)
-                            .transition(.opacity)
-                    case .twoPlayersSetup:
-                        twoPlayersSetupPanel(isCompact: isCompactHeight)
-                            .transition(.opacity)
+                // Cột phải: Bảng chọn chế độ chơi (có ScrollView tự cuộn khi bàn phím hiện trên iPhone ngang)
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: isCompactHeight ? 10 : 14) {
+                        switch activePanel {
+                        case .main:
+                            mainButtonsPanel(isCompact: isCompactHeight)
+                                .transition(.opacity)
+                        case .aiDifficulty:
+                            difficultyPanel(isCompact: isCompactHeight)
+                                .transition(.opacity)
+                        case .twoPlayersSetup:
+                            twoPlayersSetupPanel(isCompact: isCompactHeight)
+                                .transition(.opacity)
+                        }
                     }
+                    .padding(isCompactHeight ? 14 : 20)
+                    .background(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(FolkTheme.darkWood.opacity(0.86))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(FolkTheme.goldBorderGradient, lineWidth: 2)
+                            )
+                            .shadow(color: Color.black.opacity(0.55), radius: 20, y: 10)
+                    )
+                    .frame(minHeight: max(0, geo.size.height - (isCompactHeight ? 32 : 56)), alignment: .center)
                 }
                 .frame(width: min(350, geo.size.width * 0.44))
-                .padding(isCompactHeight ? 14 : 20)
-                .background(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(FolkTheme.darkWood.opacity(0.86))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .strokeBorder(FolkTheme.goldBorderGradient, lineWidth: 2)
-                        )
-                        .shadow(color: Color.black.opacity(0.55), radius: 20, y: 10)
-                )
             }
             .padding(.horizontal, max(24, geo.size.width * 0.055))
             .padding(.vertical, isCompactHeight ? 16 : 28)

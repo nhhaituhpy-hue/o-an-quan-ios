@@ -202,5 +202,6 @@ struct RulesGuideView: View {
                 }
             }
         }
+        .preferredColorScheme(.light)
     }
 }

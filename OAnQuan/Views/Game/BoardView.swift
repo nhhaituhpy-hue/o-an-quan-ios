@@ -106,8 +106,8 @@ struct BoardView: View {
                 let isSelected = viewModel.selectedPitIndex == idx
                 let hintDir = (viewModel.hintMove?.pitIndex == idx) ? viewModel.hintMove?.direction : nil
 
-                let soldTag: String? = (pit.isSoldToOpponent && pit.owner != nil)
-                    ? viewModel.shortOwnerTag(for: pit.owner!)
+                let soldTag: String? = pit.isSoldToOpponent
+                    ? pit.owner.map { viewModel.shortOwnerTag(for: $0) }
                     : nil
 
                 DanPitView(

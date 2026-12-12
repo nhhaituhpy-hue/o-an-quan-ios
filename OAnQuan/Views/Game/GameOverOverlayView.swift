@@ -80,140 +80,146 @@ struct GameOverOverlayView: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.66)
-                .ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack {
+                Color.black.opacity(0.66)
+                    .ignoresSafeArea()
 
-            VStack(spacing: 12) {
-                // Tiêu đề sắc phong
-                VStack(spacing: 4) {
-                    HStack(spacing: 8) {
-                        Image(systemName: settlement.isMatchOver ? "trophy.fill" : (state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill"))
-                            .foregroundStyle(FolkTheme.lacquerRed)
-                        Text(headlineText)
-                            .font(.system(size: settlement.isMatchOver ? 23 : 21, weight: .black, design: .serif))
-                            .foregroundStyle(FolkTheme.lacquerRed)
-                            .multilineTextAlignment(.center)
-                        Image(systemName: settlement.isMatchOver ? "trophy.fill" : (state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill"))
-                            .foregroundStyle(FolkTheme.lacquerRed)
-                    }
-                    Text(subtitleText)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(FolkTheme.subtleInk)
-                        .multilineTextAlignment(.center)
-                }
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 12) {
+                        // Tiêu đề sắc phong
+                        VStack(spacing: 4) {
+                            HStack(spacing: 8) {
+                                Image(systemName: settlement.isMatchOver ? "trophy.fill" : (state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill"))
+                                    .foregroundStyle(FolkTheme.lacquerRed)
+                                Text(headlineText)
+                                    .font(.system(size: settlement.isMatchOver ? 23 : 21, weight: .black, design: .serif))
+                                    .foregroundStyle(FolkTheme.lacquerRed)
+                                    .multilineTextAlignment(.center)
+                                Image(systemName: settlement.isMatchOver ? "trophy.fill" : (state.winner == .top && viewModel.mode.isVsAI ? "sparkles" : "crown.fill"))
+                                    .foregroundStyle(FolkTheme.lacquerRed)
+                            }
+                            Text(subtitleText)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(FolkTheme.subtleInk)
+                                .multilineTextAlignment(.center)
+                        }
 
-                // Bảng chi tiết điểm 2 bên
-                HStack(spacing: 12) {
-                    scoreCard(for: .bottom, nextOwnedPits: settlement.bottomOwnedCount)
-                    scoreCard(for: .top, nextOwnedPits: settlement.topOwnedCount)
-                }
+                        // Bảng chi tiết điểm 2 bên
+                        HStack(spacing: 12) {
+                            scoreCard(for: .bottom, nextOwnedPits: settlement.bottomOwnedCount)
+                            scoreCard(for: .top, nextOwnedPits: settlement.topOwnedCount)
+                        }
 
-                // Hộp quyết toán Cầm / Bán / Chuộc ruộng
-                HStack(spacing: 8) {
-                    Image(systemName: settlement.isMatchOver ? "flag.checkered.2.crossed" : "map.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(FolkTheme.lacquerRed)
-                    Text(landSettlementNote)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(FolkTheme.inkBrown)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(settlement.isMatchOver ? FolkTheme.lacquerRed.opacity(0.14) : FolkTheme.warmGold.opacity(0.18))
-                        .overlay(
+                        // Hộp quyết toán Cầm / Bán / Chuộc ruộng
+                        HStack(spacing: 8) {
+                            Image(systemName: settlement.isMatchOver ? "flag.checkered.2.crossed" : "map.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(FolkTheme.lacquerRed)
+                            Text(landSettlementNote)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(FolkTheme.inkBrown)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(
-                                    settlement.isMatchOver ? FolkTheme.lacquerRed.opacity(0.55) : FolkTheme.warmGold.opacity(0.55),
-                                    lineWidth: 1.1
+                                .fill(settlement.isMatchOver ? FolkTheme.lacquerRed.opacity(0.14) : FolkTheme.warmGold.opacity(0.18))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(
+                                            settlement.isMatchOver ? FolkTheme.lacquerRed.opacity(0.55) : FolkTheme.warmGold.opacity(0.55),
+                                            lineWidth: 1.1
+                                        )
                                 )
                         )
-                )
 
-                // Nút hành động
-                HStack(spacing: 10) {
-                    Button {
-                        SoundManager.shared.play(.uiTap, volume: 0.65)
-                        onReturnHome()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "house.fill")
-                            Text("Menu")
+                        // Nút hành động
+                        HStack(spacing: 10) {
+                            Button {
+                                SoundManager.shared.play(.uiTap, volume: 0.65)
+                                onReturnHome()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "house.fill")
+                                    Text("Menu")
+                                }
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(FolkTheme.parchment)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                            }
+                            .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
+
+                            if settlement.isMatchOver {
+                                Button {
+                                    viewModel.restartGame()
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "arrow.counterclockwise")
+                                        Text("Đấu trận mới (Reset 5–5 ruộng)")
+                                    }
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(FolkTheme.brightGold)
+                                    .padding(.horizontal, 20)
+                                    .padding(.vertical, 10)
+                                }
+                                .buttonStyle(FolkActionButtonStyle(variant: .primaryRed))
+                            } else {
+                                Button {
+                                    viewModel.restartGame()
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "arrow.counterclockwise")
+                                        Text("Đấu mới từ đầu")
+                                    }
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(FolkTheme.parchment)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 10)
+                                }
+                                .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
+
+                                Button {
+                                    viewModel.startNextRoundWithBorrowing()
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "play.fill")
+                                        Text("Ván \(viewModel.roundNumber + 1) (Bán/Chuộc ruộng)")
+                                    }
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(FolkTheme.brightGold)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 10)
+                                }
+                                .buttonStyle(FolkActionButtonStyle(variant: .primaryRed))
+                            }
                         }
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(FolkTheme.parchment)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
                     }
-                    .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
-
-                    if settlement.isMatchOver {
-                        Button {
-                            viewModel.restartGame()
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "arrow.counterclockwise")
-                                Text("Đấu trận mới (Reset 5–5 ruộng)")
-                            }
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(FolkTheme.brightGold)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 10)
-                        }
-                        .buttonStyle(FolkActionButtonStyle(variant: .primaryRed))
-                    } else {
-                        Button {
-                            viewModel.restartGame()
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "arrow.counterclockwise")
-                                Text("Đấu mới từ đầu")
-                            }
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(FolkTheme.parchment)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                        }
-                        .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
-
-                        Button {
-                            viewModel.startNextRoundWithBorrowing()
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "play.fill")
-                                Text("Ván \(viewModel.roundNumber + 1) (Bán/Chuộc ruộng)")
-                            }
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(FolkTheme.brightGold)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                        }
-                        .buttonStyle(FolkActionButtonStyle(variant: .primaryRed))
-                    }
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 18)
+                    .frame(maxWidth: 600)
+                    .background(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(FolkTheme.parchmentGradient)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(FolkTheme.goldBorderGradient, lineWidth: 3)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .strokeBorder(FolkTheme.lacquerRed.opacity(0.35), lineWidth: 1.2)
+                                    .padding(6)
+                            )
+                            .shadow(color: Color.black.opacity(0.6), radius: 24, y: 12)
+                    )
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .frame(minHeight: geo.size.height, alignment: .center)
                 }
             }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 18)
-            .frame(maxWidth: 600)
-            .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(FolkTheme.parchmentGradient)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(FolkTheme.goldBorderGradient, lineWidth: 3)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(FolkTheme.lacquerRed.opacity(0.35), lineWidth: 1.2)
-                            .padding(6)
-                    )
-                    .shadow(color: Color.black.opacity(0.6), radius: 24, y: 12)
-            )
-            .padding(.horizontal, 20)
         }
     }
 
