@@ -9,8 +9,28 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Âm thanh, Nhạc nền & Lồng tiếng") {
+                    Toggle("Nhạc nền dân gian (Đàn tranh & Sáo trúc)", isOn: $settings.musicEnabled)
+                    if settings.musicEnabled {
+                        Picker("Âm lượng nhạc nền", selection: $settings.musicVolume) {
+                            ForEach(MusicVolumeLevel.allCases) { level in
+                                Text(level.displayName).tag(level)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    Toggle("Hiệu ứng âm thanh sỏi & chiêng", isOn: $settings.soundEnabled)
+                    Toggle("Lồng tiếng Việt (Giọng nữ miền Nam)", isOn: $settings.voiceEnabled)
+                    if settings.voiceEnabled {
+                        Button {
+                            SoundManager.shared.playVoice(.quanCapture)
+                        } label: {
+                            Label("Nghe thử giọng lồng tiếng", systemImage: "waveform.circle.fill")
+                        }
+                    }
+                }
+
                 Section("Trải nghiệm & Hoạt ảnh") {
-                    Toggle("Âm thanh sỏi & đàn tranh", isOn: $settings.soundEnabled)
                     Toggle("Phản hồi rung (Haptics)", isOn: $settings.hapticsEnabled)
                     Toggle("Hiển thị đường rải dự kiến khi vuốt", isOn: $settings.showMovePreview)
 

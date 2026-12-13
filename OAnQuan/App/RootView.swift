@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Điều hướng gốc giữa Màn hình chính và Bàn chơi Ô Ăn Quan.
+/// Điều hướng gốc giữa Màn hình chính và Bàn chơi Ô Ăn Quan,
+/// đồng thời quản lý vòng đời nhạc nền dân gian (`scenePhase`) chuẩn iOS.
 struct RootView: View {
     @StateObject private var settings = SettingsStore()
     @State private var activeMode: GameMode? = nil
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -25,5 +27,11 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onAppear {
+            SoundManager.shared.handleAppSceneActive(true)
+        }
+        .onChange(of: scenePhase) { phase in
+            SoundManager.shared.handleAppSceneActive(phase == .active)
+        }
     }
 }

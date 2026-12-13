@@ -682,11 +682,22 @@ final class GameViewModel: ObservableObject {
                 try? await sleepSeconds((capturedQuan ? 0.42 : 0.32) * mult())
                 if Task.isCancelled { return }
 
-                // 2) Kích hoạt hiệu ứng quét gom sỏi / pháo hoa vàng ăn Quan & âm thanh theo cấp độ ×2, ×3+, Ăn Quan!
+                // 2) Kích hoạt hiệu ứng quét gom sỏi / pháo hoa vàng ăn Quan, âm thanh & lồng tiếng nữ miền Nam!
                 triggerCaptureBurst(at: targetPitIndex, isQuan: capturedQuan)
                 triggerRipple(at: targetPitIndex, color: capturedQuan ? FolkTheme.emberRed : FolkTheme.brightGold, withSparks: true)
                 SoundManager.shared.playCapture(isQuan: capturedQuan, comboIndex: comboIndex)
                 HapticManager.shared.capture(isQuan: capturedQuan)
+
+                // Lồng tiếng giọng nữ miền Nam (trễ nhẹ 0.16s sau tiếng chiêng/phách để nghe rõ cả 2 lớp âm!)
+                if capturedQuan && comboIndex >= 2 {
+                    SoundManager.shared.playVoice(.quanCombo, delay: 0.16)
+                } else if capturedQuan {
+                    SoundManager.shared.playVoice(.quanCapture, delay: 0.16)
+                } else if comboIndex >= 3 {
+                    SoundManager.shared.playVoice(.combo3, delay: 0.14)
+                } else if comboIndex == 2 {
+                    SoundManager.shared.playVoice(.combo2, delay: 0.14)
+                }
 
                 // 3) Phóng dòng sỏi & quân Quan bay vòng cung thu về giỏ người ăn!
                 let basketPoint = (player == .bottom) ? bottomBasketCenter : topBasketCenter
@@ -993,6 +1004,21 @@ final class GameViewModel: ObservableObject {
 
         SoundManager.shared.play(userWon ? .victory : .defeat, volume: 0.92)
         HapticManager.shared.gameOver(won: userWon)
+
+        // Lồng tiếng chúc mừng chiến thắng / hòa / khích lệ khi bảng tổng kết bật lên!
+        if let grandWinner = settlement.matchWinner {
+            if mode.isVsAI && grandWinner == .top {
+                SoundManager.shared.playVoice(.loseAI, delay: 0.30)
+            } else {
+                SoundManager.shared.playVoice(.winMatch, delay: 0.32)
+            }
+        } else if finalState.winner == nil {
+            SoundManager.shared.playVoice(.draw, delay: 0.28)
+        } else if mode.isVsAI && finalState.winner == .top {
+            SoundManager.shared.playVoice(.loseAI, delay: 0.28)
+        } else {
+            SoundManager.shared.playVoice(.winRound, delay: 0.30)
+        }
 
         // Dọn dẹp các nhãn nổi tạm thời và tự động mở ngay bảng tổng kết ván đấu!
         calloutTask?.cancel()

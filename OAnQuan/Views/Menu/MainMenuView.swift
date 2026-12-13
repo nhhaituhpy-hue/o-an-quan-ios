@@ -203,12 +203,12 @@ struct MainMenuView: View {
             }
             .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Button {
                     SoundManager.shared.play(.uiTap, volume: 0.65)
                     showRules = true
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: "book.closed.fill")
                         Text("Luật chơi")
                     }
@@ -223,7 +223,7 @@ struct MainMenuView: View {
                     SoundManager.shared.play(.uiTap, volume: 0.65)
                     showSettings = true
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: "gearshape.fill")
                         Text("Cài đặt")
                     }
@@ -233,6 +233,20 @@ struct MainMenuView: View {
                     .padding(.vertical, isCompact ? 9 : 11)
                 }
                 .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
+
+                Button {
+                    settings.musicEnabled.toggle()
+                    SoundManager.shared.play(.uiTap, volume: 0.6)
+                    HapticManager.shared.tap()
+                } label: {
+                    Image(systemName: settings.musicEnabled ? "music.note" : "speaker.slash.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(settings.musicEnabled ? FolkTheme.brightGold : FolkTheme.parchment.opacity(0.5))
+                        .frame(width: 42)
+                        .padding(.vertical, isCompact ? 9 : 11)
+                }
+                .buttonStyle(FolkActionButtonStyle(variant: .secondaryWood))
+                .accessibilityLabel(settings.musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền")
             }
         }
     }

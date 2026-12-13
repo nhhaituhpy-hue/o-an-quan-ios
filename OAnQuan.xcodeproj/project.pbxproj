@@ -36,6 +36,7 @@
 		04B97659D96DF95E3ECEFCF6 /* FolkTheme.swift in AppSources */ = {isa = PBXBuildFile; fileRef = 0EFB6EB456360DBD64D3E63C /* FolkTheme.swift */; };
 		D243FA0152BDF0A6738D1739 /* Assets.xcassets in AppResources */ = {isa = PBXBuildFile; fileRef = 539450F90A509C21F6F28414 /* Assets.xcassets */; };
 		8972AB78ACAF89EFA1776B88 /* PrivacyInfo.xcprivacy in AppResources */ = {isa = PBXBuildFile; fileRef = 8F48A0F81E90EC58A8B3226B /* PrivacyInfo.xcprivacy */; };
+		72D057FE6AC49C16F41BB908 /* bgm_village.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 640DB9F37F493169F4FF98D4 /* bgm_village.wav */; };
 		B0C386CFD192430715F35503 /* capture_combo_2.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 37156B23907052C2A0A68214 /* capture_combo_2.wav */; };
 		D8C31B2BB27B6BEFE68190F3 /* capture_combo_3.wav in AppResources */ = {isa = PBXBuildFile; fileRef = 3366BBF9F5AD84ED42F63868 /* capture_combo_3.wav */; };
 		87231A252896CCBF02CD1331 /* defeat.wav in AppResources */ = {isa = PBXBuildFile; fileRef = F4806AE2D1C955A5172FC5AD /* defeat.wav */; };
@@ -50,6 +51,18 @@
 		010F34D2B99E2638D9EE995D /* turn_switch.wav in AppResources */ = {isa = PBXBuildFile; fileRef = FD7573649C68F01E37FFCA8B /* turn_switch.wav */; };
 		DA63292729A4E211463C97F1 /* ui_tap.wav in AppResources */ = {isa = PBXBuildFile; fileRef = A6A859F1683D80F61D4D0B16 /* ui_tap.wav */; };
 		AFB56C88B67FC4967D24CF21 /* victory.wav in AppResources */ = {isa = PBXBuildFile; fileRef = DB174985C7D288FE738DBD3D /* victory.wav */; };
+		47BA275BFBA148BBB2D8D968 /* voice_combo_2_a.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = 2647F6187081CD112306FA62 /* voice_combo_2_a.mp3 */; };
+		D24CA148D27887AEE9E0ACCD /* voice_combo_2_b.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = 5E66F8F7B07D9347D154FE2D /* voice_combo_2_b.mp3 */; };
+		0E9742C1438B362C7EA9CB5A /* voice_combo_3_a.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = D4F5F5264DC33A729541A1B5 /* voice_combo_3_a.mp3 */; };
+		954FEA3E965D2FF256F9D804 /* voice_combo_3_b.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = 106DA6C9C89C9EEEBF15170A /* voice_combo_3_b.mp3 */; };
+		260472D483C8BC586FD8F1DB /* voice_draw.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = 51F43D61F2DA9D19E1EF5A60 /* voice_draw.mp3 */; };
+		7ECB84FE590A568606D8722C /* voice_lose_ai.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = 36AEC323C2FEF59C28780CF7 /* voice_lose_ai.mp3 */; };
+		A24012BE285C891EAF543DDE /* voice_quan_a.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = E0AC6F9FFF0A46F81CBAA3E4 /* voice_quan_a.mp3 */; };
+		B3C0ACDC7238620CAF2C5907 /* voice_quan_b.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = D235C11CD5D0C1BBD2E28A62 /* voice_quan_b.mp3 */; };
+		364AE935320209061BED63FA /* voice_quan_combo.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = B17E7408E21FA5FC4662E53B /* voice_quan_combo.mp3 */; };
+		0EFE4ACB6B23F2E098AAE868 /* voice_win_match.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = 218068B5707921EF0E0A1C28 /* voice_win_match.mp3 */; };
+		CE342EAE602B9553CB010A72 /* voice_win_round_a.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = 4C2D950CFC85961C7512E463 /* voice_win_round_a.mp3 */; };
+		EC458DFA11338FADDC98DE6E /* voice_win_round_b.mp3 in AppResources */ = {isa = PBXBuildFile; fileRef = 0F18FA4D69E7B239FDD74BB9 /* voice_win_round_b.mp3 */; };
 		2419200709E8D1289FC24C68 /* GameEngineTests.swift in TestSources */ = {isa = PBXBuildFile; fileRef = 9E4DFC1B768CF7AA42C8768D /* GameEngineTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -94,6 +107,7 @@
 		539450F90A509C21F6F28414 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		8F48A0F81E90EC58A8B3226B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		DAFC4D3561A78A352F902A94 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
+		640DB9F37F493169F4FF98D4 /* bgm_village.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "bgm_village.wav"; sourceTree = "<group>"; };
 		37156B23907052C2A0A68214 /* capture_combo_2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "capture_combo_2.wav"; sourceTree = "<group>"; };
 		3366BBF9F5AD84ED42F63868 /* capture_combo_3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "capture_combo_3.wav"; sourceTree = "<group>"; };
 		F4806AE2D1C955A5172FC5AD /* defeat.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "defeat.wav"; sourceTree = "<group>"; };
@@ -108,6 +122,18 @@
 		FD7573649C68F01E37FFCA8B /* turn_switch.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "turn_switch.wav"; sourceTree = "<group>"; };
 		A6A859F1683D80F61D4D0B16 /* ui_tap.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ui_tap.wav"; sourceTree = "<group>"; };
 		DB174985C7D288FE738DBD3D /* victory.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "victory.wav"; sourceTree = "<group>"; };
+		2647F6187081CD112306FA62 /* voice_combo_2_a.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_combo_2_a.mp3"; sourceTree = "<group>"; };
+		5E66F8F7B07D9347D154FE2D /* voice_combo_2_b.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_combo_2_b.mp3"; sourceTree = "<group>"; };
+		D4F5F5264DC33A729541A1B5 /* voice_combo_3_a.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_combo_3_a.mp3"; sourceTree = "<group>"; };
+		106DA6C9C89C9EEEBF15170A /* voice_combo_3_b.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_combo_3_b.mp3"; sourceTree = "<group>"; };
+		51F43D61F2DA9D19E1EF5A60 /* voice_draw.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_draw.mp3"; sourceTree = "<group>"; };
+		36AEC323C2FEF59C28780CF7 /* voice_lose_ai.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_lose_ai.mp3"; sourceTree = "<group>"; };
+		E0AC6F9FFF0A46F81CBAA3E4 /* voice_quan_a.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_quan_a.mp3"; sourceTree = "<group>"; };
+		D235C11CD5D0C1BBD2E28A62 /* voice_quan_b.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_quan_b.mp3"; sourceTree = "<group>"; };
+		B17E7408E21FA5FC4662E53B /* voice_quan_combo.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_quan_combo.mp3"; sourceTree = "<group>"; };
+		218068B5707921EF0E0A1C28 /* voice_win_match.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_win_match.mp3"; sourceTree = "<group>"; };
+		4C2D950CFC85961C7512E463 /* voice_win_round_a.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_win_round_a.mp3"; sourceTree = "<group>"; };
+		0F18FA4D69E7B239FDD74BB9 /* voice_win_round_b.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "voice_win_round_b.mp3"; sourceTree = "<group>"; };
 		9E4DFC1B768CF7AA42C8768D /* GameEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GameEngineTests.swift"; sourceTree = "<group>"; };
 		4A76F22D16A5F020C7293C55 /* OAnQuan.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OAnQuan.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3236E31AE44AF79E27337FF5 /* OAnQuanTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OAnQuanTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -224,6 +250,7 @@
 		83F96273D4E52BD8C562CA7E /* Sounds */ = {
 			isa = PBXGroup;
 			children = (
+				640DB9F37F493169F4FF98D4 /* bgm_village.wav */,
 				37156B23907052C2A0A68214 /* capture_combo_2.wav */,
 				3366BBF9F5AD84ED42F63868 /* capture_combo_3.wav */,
 				F4806AE2D1C955A5172FC5AD /* defeat.wav */,
@@ -238,6 +265,18 @@
 				FD7573649C68F01E37FFCA8B /* turn_switch.wav */,
 				A6A859F1683D80F61D4D0B16 /* ui_tap.wav */,
 				DB174985C7D288FE738DBD3D /* victory.wav */,
+				2647F6187081CD112306FA62 /* voice_combo_2_a.mp3 */,
+				5E66F8F7B07D9347D154FE2D /* voice_combo_2_b.mp3 */,
+				D4F5F5264DC33A729541A1B5 /* voice_combo_3_a.mp3 */,
+				106DA6C9C89C9EEEBF15170A /* voice_combo_3_b.mp3 */,
+				51F43D61F2DA9D19E1EF5A60 /* voice_draw.mp3 */,
+				36AEC323C2FEF59C28780CF7 /* voice_lose_ai.mp3 */,
+				E0AC6F9FFF0A46F81CBAA3E4 /* voice_quan_a.mp3 */,
+				D235C11CD5D0C1BBD2E28A62 /* voice_quan_b.mp3 */,
+				B17E7408E21FA5FC4662E53B /* voice_quan_combo.mp3 */,
+				218068B5707921EF0E0A1C28 /* voice_win_match.mp3 */,
+				4C2D950CFC85961C7512E463 /* voice_win_round_a.mp3 */,
+				0F18FA4D69E7B239FDD74BB9 /* voice_win_round_b.mp3 */,
 			);
 			path = "Sounds";
 			sourceTree = "<group>";
@@ -404,6 +443,7 @@
 			files = (
 				D243FA0152BDF0A6738D1739 /* Assets.xcassets */,
 				8972AB78ACAF89EFA1776B88 /* PrivacyInfo.xcprivacy */,
+				72D057FE6AC49C16F41BB908 /* bgm_village.wav */,
 				B0C386CFD192430715F35503 /* capture_combo_2.wav */,
 				D8C31B2BB27B6BEFE68190F3 /* capture_combo_3.wav */,
 				87231A252896CCBF02CD1331 /* defeat.wav */,
@@ -418,6 +458,18 @@
 				010F34D2B99E2638D9EE995D /* turn_switch.wav */,
 				DA63292729A4E211463C97F1 /* ui_tap.wav */,
 				AFB56C88B67FC4967D24CF21 /* victory.wav */,
+				47BA275BFBA148BBB2D8D968 /* voice_combo_2_a.mp3 */,
+				D24CA148D27887AEE9E0ACCD /* voice_combo_2_b.mp3 */,
+				0E9742C1438B362C7EA9CB5A /* voice_combo_3_a.mp3 */,
+				954FEA3E965D2FF256F9D804 /* voice_combo_3_b.mp3 */,
+				260472D483C8BC586FD8F1DB /* voice_draw.mp3 */,
+				7ECB84FE590A568606D8722C /* voice_lose_ai.mp3 */,
+				A24012BE285C891EAF543DDE /* voice_quan_a.mp3 */,
+				B3C0ACDC7238620CAF2C5907 /* voice_quan_b.mp3 */,
+				364AE935320209061BED63FA /* voice_quan_combo.mp3 */,
+				0EFE4ACB6B23F2E098AAE868 /* voice_win_match.mp3 */,
+				CE342EAE602B9553CB010A72 /* voice_win_round_a.mp3 */,
+				EC458DFA11338FADDC98DE6E /* voice_win_round_b.mp3 */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

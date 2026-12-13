@@ -327,8 +327,19 @@ struct GameView: View {
                 Spacer(minLength: 4)
             }
 
-            // Cụm nút tiện ích góc trên phải: Tốc độ, Gợi ý, Đi lại (Undo luôn hoạt động!), Chơi lại, Luật, Cài đặt
+            // Cụm nút tiện ích góc trên phải: Nhạc nền, Tốc độ, Gợi ý, Đi lại (Undo), Chơi lại, Luật, Cài đặt
             HStack(spacing: isCompactWidth ? 5 : 7) {
+                toolbarIconButton(
+                    systemImage: settings.musicEnabled ? "music.note" : "speaker.slash.fill",
+                    enabled: true,
+                    compact: isCompactWidth
+                ) {
+                    settings.musicEnabled.toggle()
+                    SoundManager.shared.play(.uiTap, volume: 0.55)
+                    HapticManager.shared.tap()
+                }
+                .accessibilityLabel(settings.musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền")
+
                 toolbarPill(text: settings.animationSpeed.badgeText, systemImage: "hare.fill", active: true) {
                     viewModel.cycleAnimationSpeed()
                 }

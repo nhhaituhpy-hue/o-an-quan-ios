@@ -11,6 +11,27 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    @Published var musicEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(musicEnabled, forKey: Keys.musicEnabled)
+            SoundManager.shared.isMusicEnabled = musicEnabled
+        }
+    }
+
+    @Published var musicVolume: MusicVolumeLevel {
+        didSet {
+            UserDefaults.standard.set(musicVolume.rawValue, forKey: Keys.musicVolume)
+            SoundManager.shared.musicVolume = musicVolume
+        }
+    }
+
+    @Published var voiceEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(voiceEnabled, forKey: Keys.voiceEnabled)
+            SoundManager.shared.isVoiceEnabled = voiceEnabled
+        }
+    }
+
     @Published var hapticsEnabled: Bool {
         didSet {
             UserDefaults.standard.set(hapticsEnabled, forKey: Keys.hapticsEnabled)
@@ -72,6 +93,9 @@ final class SettingsStore: ObservableObject {
 
     private enum Keys {
         static let soundEnabled = "oanquan.soundEnabled"
+        static let musicEnabled = "oanquan.musicEnabled"
+        static let musicVolume = "oanquan.musicVolume"
+        static let voiceEnabled = "oanquan.voiceEnabled"
         static let hapticsEnabled = "oanquan.hapticsEnabled"
         static let animationSpeed = "oanquan.animationSpeed"
         static let showMovePreview = "oanquan.showMovePreview"
@@ -86,6 +110,9 @@ final class SettingsStore: ObservableObject {
     init() {
         let defaults = UserDefaults.standard
         let sound = defaults.object(forKey: Keys.soundEnabled) as? Bool ?? true
+        let music = defaults.object(forKey: Keys.musicEnabled) as? Bool ?? true
+        let musicVolRaw = defaults.string(forKey: Keys.musicVolume) ?? MusicVolumeLevel.medium.rawValue
+        let voice = defaults.object(forKey: Keys.voiceEnabled) as? Bool ?? true
         let haptics = defaults.object(forKey: Keys.hapticsEnabled) as? Bool ?? true
         let speedRaw = defaults.string(forKey: Keys.animationSpeed) ?? AnimationSpeed.normal.rawValue
         let preview = defaults.object(forKey: Keys.showMovePreview) as? Bool ?? true
@@ -101,7 +128,12 @@ final class SettingsStore: ObservableObject {
             loadedRules = decoded
         }
 
+        let loadedMusicVol = MusicVolumeLevel(rawValue: musicVolRaw) ?? .medium
+
         self.soundEnabled = sound
+        self.musicEnabled = music
+        self.musicVolume = loadedMusicVol
+        self.voiceEnabled = voice
         self.hapticsEnabled = haptics
         self.animationSpeed = AnimationSpeed(rawValue: speedRaw) ?? .normal
         self.showMovePreview = preview
@@ -113,6 +145,9 @@ final class SettingsStore: ObservableObject {
         self.soloPlayerName = soloName
 
         SoundManager.shared.isEnabled = sound
+        SoundManager.shared.musicVolume = loadedMusicVol
+        SoundManager.shared.isMusicEnabled = music
+        SoundManager.shared.isVoiceEnabled = voice
         HapticManager.shared.isEnabled = haptics
     }
 
@@ -148,6 +183,9 @@ final class SettingsStore: ObservableObject {
 
     func resetDefaults() {
         soundEnabled = true
+        musicEnabled = true
+        musicVolume = .medium
+        voiceEnabled = true
         hapticsEnabled = true
         animationSpeed = .normal
         showMovePreview = true
