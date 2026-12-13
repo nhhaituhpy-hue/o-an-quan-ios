@@ -30,7 +30,7 @@ enum MoveStep: Equatable, Sendable {
         comboIndex: Int
     )
 
-    /// Dừng lượt (gặp ô Quan có quân, gặp 2 ô trống liên tiếp, hoặc vướng luật cấm ăn Quan non).
+    /// Dừng lượt (gặp ô Quan còn quân hoặc trống, gặp 2 ô trống liên tiếp, hoặc vướng luật cấm ăn Quan non).
     case stopTurn(
         player: Player,
         reason: StopReason,

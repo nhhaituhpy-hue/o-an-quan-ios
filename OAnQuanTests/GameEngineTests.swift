@@ -339,4 +339,83 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(settlement.nextPitOwners[6], .top)
         XCTAssertEqual(settlement.nextPitOwners[7], .top)
     }
+
+    func testStopTurnAtEmptyQuanPitDoesNotCaptureNextDan() {
+        // Trường hợp ô Quan phải (ô 5) đã trống sạch, ô Quan trái (ô 11) vẫn còn Quan:
+        // Bottom bốc ô 3 (1 dân) đi sang phải (+1) -> thả vào ô 4 -> ô kế tiếp là ô 5 (Quan phải trống).
+        // Ô sau ô Quan là ô 6 có 4 dân -> PHẢI dừng lượt tại ô Quan trống, KHÔNG được ăn ô 6!
+        var state = BoardState.initial(rules: .standard)
+        for i in 0..<12 {
+            state.pits[i].danCount = 0
+            state.pits[i].hasQuan = false
+        }
+        state.pits[Pit.leftQuanIndex].hasQuan = true
+        state.pits[3].danCount = 1
+        state.pits[6].danCount = 4
+
+        let result = GameEngine.executeMove(
+            GameMove(pitIndex: 3, direction: .counterClockwise),
+            on: state,
+            rules: .standard
+        )
+
+        XCTAssertEqual(result.totalPointsCaptured, 0, "Gặp ô Quan trống phải dừng lượt, không được ăn ô dân kế tiếp")
+        XCTAssertEqual(result.finalState.bottomCapturedDan, 0)
+        XCTAssertEqual(result.finalState.pits[6].danCount, 4)
+        XCTAssertEqual(result.finalState.currentTurn, .top)
+        let stoppedAtEmptyQuan = result.steps.contains { step in
+            if case .stopTurn(.bottom, .hitQuanPit, Pit.rightQuanIndex) = step { return true }
+            return false
+        }
+        XCTAssertTrue(stoppedAtEmptyQuan)
+
+        // Kiểm tra chiều ngược lại sang ô Quan trái (ô 11) đang trống:
+        // Bottom bốc ô 1 (1 dân) đi sang trái (-1) -> thả vào ô 0 -> ô kế tiếp là ô 11 (Quan trái trống) -> KHÔNG ăn ô 10!
+        var leftState = BoardState.initial(rules: .standard)
+        for i in 0..<12 {
+            leftState.pits[i].danCount = 0
+            leftState.pits[i].hasQuan = false
+        }
+        leftState.pits[Pit.rightQuanIndex].hasQuan = true
+        leftState.pits[1].danCount = 1
+        leftState.pits[10].danCount = 6
+
+        let leftResult = GameEngine.executeMove(
+            GameMove(pitIndex: 1, direction: .clockwise),
+            on: leftState,
+            rules: .standard
+        )
+        XCTAssertEqual(leftResult.totalPointsCaptured, 0)
+        XCTAssertEqual(leftResult.finalState.pits[10].danCount, 6)
+    }
+
+    func testChainCaptureStopsAtEmptyQuanPitAndDoesNotJumpOver() {
+        // Ăn liên hoàn gặp ô Quan trống:
+        // Bottom bốc ô 1 (1 dân) đi sang phải (+1) -> thả vào ô 2 -> ô 3 (dân trống) -> ăn ô 4 (3 dân).
+        // Ngay sau ô 4 là ô 5 (Quan phải trống), ô 6 có 5 dân -> chuỗi ăn phải DỪNG lại ở ô 5, không nhảy qua ăn ô 6!
+        var state = BoardState.initial(rules: .standard)
+        for i in 0..<12 {
+            state.pits[i].danCount = 0
+            state.pits[i].hasQuan = false
+        }
+        state.pits[Pit.leftQuanIndex].hasQuan = true
+        state.pits[1].danCount = 1
+        state.pits[4].danCount = 3
+        state.pits[6].danCount = 5
+
+        let result = GameEngine.executeMove(
+            GameMove(pitIndex: 1, direction: .counterClockwise),
+            on: state,
+            rules: .standard
+        )
+
+        XCTAssertEqual(result.totalPointsCaptured, 3, "Chỉ được ăn ô 4 (3 dân), không được nhảy qua ô Quan trống 5 để ăn ô 6")
+        XCTAssertEqual(result.finalState.pits[4].danCount, 0)
+        XCTAssertEqual(result.finalState.pits[6].danCount, 5)
+        let stoppedAtEmptyQuan = result.steps.contains { step in
+            if case .stopTurn(.bottom, .hitQuanPit, Pit.rightQuanIndex) = step { return true }
+            return false
+        }
+        XCTAssertTrue(stoppedAtEmptyQuan)
+    }
 }

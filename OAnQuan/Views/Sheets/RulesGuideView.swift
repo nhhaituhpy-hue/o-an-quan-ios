@@ -24,15 +24,15 @@ struct RulesGuideView: View {
                 "Rải lần lượt từng viên sỏi vào các ô kế tiếp theo chiều đã chọn (đi qua cả 2 ô Quan).",
                 "Sau khi thả viên cuối cùng, nếu ô ngay kế tiếp là ô dân có quân thì tiếp tục bốc ô đó để rải nối tiếp!"
             ],
-            tip: "Nếu ô kế tiếp là ô Quan đang có quân thì không được bốc rải tiếp mà phải dừng lượt."
+            tip: "Nếu ô kế tiếp là ô Quan (dù còn quân hay đã trống) thì không được bốc rải tiếp hoặc nhảy qua ăn, mà phải dừng lượt."
         ),
         (
             title: "3. Gom Ăn & Ăn Liên Hoàn",
             icon: "sparkles",
             bullets: [
-                "Sau viên cuối cùng, nếu ô kế tiếp là 1 ô trống và ô tiếp theo nữa có quân (dân hoặc cả ô Quan), bạn được gom ăn toàn bộ quân ở ô đó về giỏ!",
-                "Nếu sau ô vừa ăn lại tiếp tục gặp 1 ô trống + 1 ô có quân theo đúng chiều rải, bạn được Ăn Kép / Ăn Liên Hoàn nhiều ô trong cùng 1 lượt!",
-                "Nếu gặp 2 ô trống liên tiếp, lượt đi dừng lại."
+                "Sau viên cuối cùng, nếu ô kế tiếp là 1 ô dân trống và ô tiếp theo nữa có quân (dân hoặc cả ô Quan), bạn được gom ăn toàn bộ quân ở ô đó về giỏ!",
+                "Nếu sau ô vừa ăn lại tiếp tục gặp 1 ô dân trống + 1 ô có quân theo đúng chiều rải, bạn được Ăn Kép / Ăn Liên Hoàn nhiều ô trong cùng 1 lượt!",
+                "Nếu gặp 2 ô trống liên tiếp hoặc gặp ô Quan trống, lượt đi dừng lại."
             ],
             tip: "Mẹo hay: Để ý tạo các khoảng trống xen kẽ để mở chuỗi ăn kép và săn trọn ô Quan!"
         ),

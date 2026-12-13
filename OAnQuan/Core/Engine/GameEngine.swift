@@ -99,27 +99,12 @@ struct GameEngine: Sendable {
             let peekPit = nextState.pits[peekIndex]
 
             if peekPit.isQuan {
-                if !peekPit.isEmpty {
-                    // Gặp ô Quan có quân -> không được bốc rải tiếp, dừng lượt.
-                    if recordSteps {
-                        steps.append(.stopTurn(player: player, reason: .hitQuanPit, atPitIndex: peekIndex))
-                    }
-                    break
-                } else {
-                    // Ô Quan trống -> xét ăn ô kế tiếp (có thể ăn liên hoàn).
-                    performCaptureChain(
-                        startingEmptyPit: peekIndex,
-                        step: step,
-                        player: player,
-                        rules: rules,
-                        state: &nextState,
-                        steps: &steps,
-                        recordSteps: recordSteps,
-                        totalPointsCaptured: &totalPointsCaptured,
-                        capturedQuanCount: &capturedQuanCount
-                    )
-                    break
+                // Gặp ô Quan (dù còn quân hay đã trống) -> không được bốc rải tiếp
+                // và không được nhảy qua ô Quan trống để ăn ô kế tiếp -> dừng lượt.
+                if recordSteps {
+                    steps.append(.stopTurn(player: player, reason: .hitQuanPit, atPitIndex: peekIndex))
                 }
+                break
             } else {
                 if !peekPit.isEmpty {
                     // Gặp ô dân có quân -> Bốc tiếp để rải nối!
@@ -277,16 +262,17 @@ struct GameEngine: Sendable {
                 ))
             }
 
-            // Kiểm tra ăn liên hoàn: ô ngay sau ô vừa ăn phải trống
+            // Kiểm tra ăn liên hoàn: ô ngay sau ô vừa ăn phải là ô dân trống (không nhảy qua ô Quan trống!)
             let nextEmptyCandidate = nextIndex(targetIndex, step: step)
-            if state.pits[nextEmptyCandidate].isEmpty {
+            let nextCandidatePit = state.pits[nextEmptyCandidate]
+            if !nextCandidatePit.isQuan && nextCandidatePit.isEmpty {
                 emptyPit = nextEmptyCandidate
                 continue
             } else {
                 if recordSteps {
                     steps.append(.stopTurn(
                         player: player,
-                        reason: .noMoreCaptures,
+                        reason: nextCandidatePit.isQuan ? .hitQuanPit : .noMoreCaptures,
                         atPitIndex: nextEmptyCandidate
                     ))
                 }
